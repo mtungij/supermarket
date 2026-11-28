@@ -1,25 +1,23 @@
 <x-layouts.company :title="__('Dashboard')">
-    <x-ui.page-header :title="$company->name" :description="__('Company overview')" />
+    <x-ui.page-header :title="$company->name" :description="__('Live figures from posted sales, stock and purchases.')" />
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <x-ui.stat-card :label="__('Branches')" :value="$usage['branches']['usage']" :hint="__('Limit: :limit', ['limit' => $usage['branches']['limit'] ?? __('Unlimited')])" icon="building" />
-        <x-ui.stat-card :label="__('Active staff')" :value="$usage['staff']['usage']" :hint="__('Limit: :limit', ['limit' => $usage['staff']['limit'] ?? __('Unlimited')])" icon="users" />
-        <x-ui.stat-card :label="__('POS devices')" :value="$usage['pos_devices']['usage']" :hint="__('Limit: :limit', ['limit' => $usage['pos_devices']['limit'] ?? __('Unlimited')])" icon="device" />
-        <x-ui.stat-card :label="__('Subscription')"
-            :value="$subscription ? __($subscription->plan->name) : __('None')"
-            :hint="$subscription ? __(':status · :days days left', ['status' => __(ucfirst(str_replace('_', ' ', $subscription->status->value))), 'days' => $subscription->daysRemaining()]) : __('No active subscription')"
-            icon="credit-card" />
-    </div>
+    {{-- Company overview: compact strip --}}
+    <section class="mb-5 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4" data-company-overview aria-label="{{ __('Company overview') }}">
+        @foreach ([
+            ['branches', __('Branches'), auth()->user()->can('viewAny', \App\Models\Branch::class) ? route('company.branches.index') : null],
+            ['staff', __('Active staff'), auth()->user()->can('staff.view') ? route('company.staff.index') : null],
+            ['pos_devices', __('POS devices'), auth()->user()->can('viewAny', \App\Models\PosDevice::class) ? route('company.pos-devices.index') : null],
+        ] as [$key, $label, $href])
+            <a @if ($href) href="{{ $href }}" @endif class="card flex items-center justify-between gap-2 px-3 py-2 hover:ring-2 hover:ring-brand-200">
+                <span class="truncate text-slate-500 dark:text-slate-400">{{ $label }}</span>
+                <span class="shrink-0 font-semibold tabular-nums">{{ $usage[$key]['usage'] }}<span class="font-normal text-slate-400">/{{ $usage[$key]['limit'] ?? '∞' }}</span></span>
+            </a>
+        @endforeach
+        <a @can('subscription.view') href="{{ route('company.subscription') }}" @endcan class="card flex items-center justify-between gap-2 px-3 py-2 hover:ring-2 hover:ring-brand-200">
+            <span class="truncate text-slate-500 dark:text-slate-400">{{ $subscription ? __($subscription->plan->name) : __('Subscription') }}</span>
+            <span class="shrink-0 text-xs font-medium">{{ $subscription ? __(':days days left', ['days' => $subscription->daysRemaining()]) : __('None') }}</span>
+        </a>
+    </section>
 
-    <h3 class="mb-3 mt-10 text-sm font-semibold uppercase tracking-wider text-slate-500">{{ __('Modules') }}</h3>
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <x-ui.module-card :label="__('Sales')" icon="receipt" />
-        <x-ui.module-card :label="__('Products')" icon="tag" />
-        <x-ui.module-card :label="__('Inventory')" icon="box" />
-        <x-ui.module-card :label="__('Purchases')" icon="truck" />
-        <x-ui.module-card :label="__('Suppliers')" icon="handshake" />
-        <x-ui.module-card :label="__('Customers')" icon="users" />
-        <x-ui.module-card :label="__('Expenses')" icon="wallet" />
-        <x-ui.module-card :label="__('Reports')" icon="chart" />
-    </div>
+    <livewire:company.dashboard lazy />
 </x-layouts.company>

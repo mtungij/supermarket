@@ -20,9 +20,11 @@ use App\Models\SalePayment;
 use App\Models\SaleReturn;
 use App\Models\StockBatch;
 use App\Models\User;
+use App\Services\Catalogue\PriceQuote;
 use App\Services\Catalogue\UnitConversionService;
 use App\Services\Inventory\StockLedger;
 use App\Services\Inventory\StockPosting;
+use App\Services\Pos\Offline\OfflineReplay;
 use App\Services\Support\Authorizer;
 use App\Services\Support\DocumentNumberGenerator;
 use App\Services\Support\SubscriptionGuard;
@@ -79,6 +81,7 @@ class CheckoutService
         ?int $customerId = null,
         ?string $notes = null,
         ?int $exchangeReturnId = null,
+        ?OfflineReplay $offline = null,
     ): Sale {
         if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $clientUuid)) {
             throw BusinessRuleException::make('cart', __('Invalid checkout reference.'));
@@ -88,16 +91,20 @@ class CheckoutService
             return $existing; // duplicate submission (double click, retry, slow network)
         }
 
-        $this->authorizer->permission($cashier, 'pos.access');
-        $this->authorizer->permission($cashier, 'sales.create');
-        $this->authorizer->branch($cashier, $branch);
+        if ($offline === null) {
+            // online: the signed-in cashier must hold these now (offline: the verified grant did, see OfflineReplay)
+            $this->authorizer->permission($cashier, 'pos.access');
+            $this->authorizer->permission($cashier, 'sales.create');
+            $this->authorizer->branch($cashier, $branch);
+        }
         $this->subscription->ensureWritable($company, 'cart');
 
         if ($branch->company_id !== $company->id) {
             throw BusinessRuleException::make('cart', __('Invalid branch.'));
         }
 
-        if ($device !== null && ($device->company_id !== $company->id || $device->branch_id !== $branch->id || $device->status->value !== 'active')) {
+        // offline replay: a register revoked AFTER the sale may still post it (OfflineSyncService checked the history)
+        if ($device !== null && ($device->company_id !== $company->id || $device->branch_id !== $branch->id || ($offline === null && $device->status->value !== 'active'))) {
             throw BusinessRuleException::make('device', __('This register is not active in this branch.'));
         }
 
@@ -119,7 +126,7 @@ class CheckoutService
         }
 
         try {
-            return DB::transaction(function () use ($company, $branch, $device, $cashier, $clientUuid, $lines, $payments, $customer, $notes, $exchangeReturnId, $location) {
+            return DB::transaction(function () use ($company, $branch, $device, $cashier, $clientUuid, $lines, $payments, $customer, $notes, $exchangeReturnId, $location, $offline) {
                 $inclusive = (bool) data_get($company->settings, 'prices_include_tax', true);
 
                 // 2. Re-validate and re-price every line.
@@ -129,7 +136,16 @@ class CheckoutService
                         ?? throw BusinessRuleException::make("cart.{$i}", __('Select a valid product.'));
                     $unit = ProductUnit::forCompany($company)->where('product_id', $product->id)->find($line['product_unit_id'] ?? 0)
                         ?? throw BusinessRuleException::make("cart.{$i}", __('Select a valid unit for :product.', ['product' => $product->name]));
-                    $item = $this->catalog->item($product, $unit, $branch, $line['barcode'] ?? null);
+                    $charged = $offline?->asCharged[$i] ?? null;
+                    if ($charged !== null) {
+                        // manager-approved offline sale: the price the customer was charged (audited on the submission)
+                        if ($unit->product_id !== $product->id) {
+                            throw BusinessRuleException::make("cart.{$i}", __('Select a valid unit for :product.', ['product' => $product->name]));
+                        }
+                        $item = new PosItem($product, $unit, new PriceQuote(Decimal::normalize($charged['unit_price'], Decimal::MONEY), $unit->id, $unit->factor, null, null, 'offline_charged'), $line['barcode'] ?? null);
+                    } else {
+                        $item = $this->catalog->item($product, $unit, $branch, $line['barcode'] ?? null, $offline?->soldAt);
+                    }
 
                     $quantity = (string) ($line['quantity'] ?? '');
                     $quantityBase = $this->conversions->toBase($product, $unit, $quantity, "cart.{$i}.quantity");
@@ -139,11 +155,11 @@ class CheckoutService
                         throw BusinessRuleException::make("cart.{$i}.discount", __('Enter a valid discount.'));
                     }
 
-                    if (Decimal::isPositive($discount)) {
+                    if (Decimal::isPositive($discount) && $offline === null) {
                         $this->authorizer->permission($cashier, 'sales.discount');
                     }
 
-                    $rate = $product->tax_class->defaultRate();
+                    $rate = $charged !== null ? Decimal::normalize($charged['tax_rate'], 2) : $product->tax_class->defaultRate();
                     $priced[] = [
                         'item' => $item,
                         'quantity' => Decimal::normalize($quantity, Decimal::QTY),
@@ -234,7 +250,8 @@ class CheckoutService
                     'item_count' => Decimal::round(array_reduce($priced, fn ($c, $r) => Decimal::add($c, $r['quantity']), '0'), Decimal::QTY),
                     'exchange_return_id' => $exchange?->id,
                     'notes' => $notes !== null ? mb_substr($notes, 0, 500) : null,
-                    'sold_at' => now(),
+                    'sold_at' => $offline?->soldAt ?? now(),
+                    'offline_local_ref' => $offline?->localRef,
                 ])->save();
 
                 foreach ($priced as $i => $row) {

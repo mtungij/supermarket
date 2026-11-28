@@ -13,6 +13,7 @@ use App\Models\StockLocation;
 use App\Services\Catalogue\BarcodeService;
 use App\Services\Catalogue\PriceService;
 use App\Support\Decimal;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -44,7 +45,7 @@ class PosCatalog
         return $this->item($match['product'], $match['product_unit'], $branch, $match['barcode']?->barcode);
     }
 
-    public function item(Product $product, ProductUnit $unit, Branch $branch, ?string $barcode = null): PosItem
+    public function item(Product $product, ProductUnit $unit, Branch $branch, ?string $barcode = null, ?CarbonInterface $at = null): PosItem
     {
         if (! $product->is_active) {
             throw BusinessRuleException::make('scan', __(':product is inactive and cannot be sold.', ['product' => $product->name]));
@@ -54,7 +55,7 @@ class PosCatalog
             throw BusinessRuleException::make('scan', __(':product cannot be sold in this unit.', ['product' => $product->name]));
         }
 
-        $price = $this->prices->resolve($product, $unit, $branch);
+        $price = $this->prices->resolve($product, $unit, $branch, $at);   // $at: offline replay (price at sale time)
 
         // A product registered without a price (e.g. by a store keeper who may
         // not set prices) is never sold for free by accident.

@@ -38,16 +38,35 @@ class InventoryQueries
             ->withQueryString();
     }
 
+    /** THE low-stock rule: active products at or below max(reorder level, minimum level) in the branch. */
+    private function lowStockQuery(Branch $branch): Builder
+    {
+        return Product::forCompany($branch->company_id)
+            ->leftJoin('inventory_costs as ic', fn ($join) => $join->on('ic.product_id', '=', 'products.id')->where('ic.branch_id', $branch->id))
+            ->where('products.is_active', true)
+            ->where(fn ($q) => $q->where('products.reorder_level', '>', 0)->orWhere('products.min_stock_level', '>', 0))
+            ->whereRaw('COALESCE(ic.quantity, 0) <= GREATEST(products.reorder_level, products.min_stock_level)');
+    }
+
+    public function lowStockCount(Branch $branch): int
+    {
+        return $this->lowStockQuery($branch)->count();
+    }
+
+    /** Active products with nothing on hand in the branch. */
+    public function outOfStockCount(Branch $branch): int
+    {
+        return Product::forCompany($branch->company_id)
+            ->leftJoin('inventory_costs as ic', fn ($join) => $join->on('ic.product_id', '=', 'products.id')->where('ic.branch_id', $branch->id))
+            ->where('products.is_active', true)->whereRaw('COALESCE(ic.quantity, 0) <= 0')->count();
+    }
+
     /** Products at or below their reorder level (critical when at/below minimum). */
     public function lowStock(Branch $branch): Collection
     {
-        return Product::forCompany($branch->company_id)
+        return $this->lowStockQuery($branch)
             ->with('baseUnit:id,name')
-            ->leftJoin('inventory_costs as ic', fn ($join) => $join->on('ic.product_id', '=', 'products.id')->where('ic.branch_id', $branch->id))
             ->select('products.*', DB::raw('COALESCE(ic.quantity, 0) as on_hand'))
-            ->where('products.is_active', true)
-            ->where(fn ($q) => $q->where('products.reorder_level', '>', 0)->orWhere('products.min_stock_level', '>', 0))
-            ->whereRaw('COALESCE(ic.quantity, 0) <= GREATEST(products.reorder_level, products.min_stock_level)')
             ->orderByRaw('COALESCE(ic.quantity, 0) - products.min_stock_level')
             ->limit(200)
             ->get()

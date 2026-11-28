@@ -7,6 +7,8 @@ use App\Enums\PosDeviceStatus;
 use App\Livewire\Concerns\RequiresTenant;
 use App\Models\PosDevice;
 use App\Models\StockLocation;
+use App\Services\Pos\Offline\OfflineCredentialService;
+use App\Services\Pos\Offline\OfflineDeviceService;
 use App\Services\PosDeviceService;
 use App\Services\SubscriptionLimiter;
 use App\Support\Tenancy\TenantContext;
@@ -94,6 +96,23 @@ class PosDeviceManager extends Component
         $service->revoke($device);
     }
 
+    public function disableOffline(string $uuid, OfflineDeviceService $offline): void
+    {
+        $device = PosDevice::query()->where('uuid', $uuid)->first() ?? throw new AuthorizationException;   // tenant-scoped
+        $this->authorize('update', $device);
+        $offline->disable($device, auth()->user());
+        session()->flash('status', __('Offline selling turned off for :device.', ['device' => $device->name]));
+    }
+
+    /** Withdraw every offline PIN on this register (tills drop them when next online; sales are kept). */
+    public function resetPins(string $uuid, OfflineCredentialService $credentials): void
+    {
+        $device = PosDevice::query()->where('uuid', $uuid)->first() ?? throw new AuthorizationException;   // tenant-scoped
+        $this->authorize('update', $device);
+        $n = $credentials->revokeForDevice($device, 'manager_reset', auth()->user());
+        session()->flash('status', trans_choice(':n offline PIN withdrawn on :device.|:n offline PINs withdrawn on :device.', $n, ['n' => $n, 'device' => $device->name]));
+    }
+
     public function render(): View
     {
         $context = app(TenantContext::class);
@@ -105,6 +124,7 @@ class PosDeviceManager extends Component
             'devices' => PosDevice::query()
                 ->whereIn('branch_id', $branches->pluck('id'))
                 ->with(['branch:id,name', 'stockLocation:id,uuid,name'])
+                ->withCount(['offlineCredentials as active_pins' => fn ($q) => $q->whereNull('revoked_at')])
                 ->orderBy('name')
                 ->get(),
             'branches' => $branches,

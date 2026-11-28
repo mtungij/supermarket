@@ -24,7 +24,8 @@ class SalesReport
         $returns = SaleReturn::forCompany($companyId)->whereIn('sale_returns.branch_id', $branchIds)->whereBetween('sale_returns.returned_at', [$from, $to]);
 
         $s = (clone $sales)->selectRaw('count(*) as transactions, coalesce(sum(total),0) as gross, coalesce(sum(net_total),0) as net, coalesce(sum(tax_total),0) as tax,
-            coalesce(sum(discount_total),0) as discounts, coalesce(sum(cost_total),0) as cogs, coalesce(sum(change_total),0) as change_given')->first();
+            coalesce(sum(discount_total),0) as discounts, coalesce(sum(cost_total),0) as cogs, coalesce(sum(change_total),0) as change_given,
+            coalesce(sum(offline_local_ref is not null),0) as offline_posted')->first();
         $r = (clone $returns)->selectRaw('count(*) as returns, coalesce(sum(refund_total),0) as refunds, coalesce(sum(net_total),0) as net, coalesce(sum(cost_total),0) as cogs')->first();
 
         $netRevenue = Decimal::sub((string) $s->net, (string) $r->net, Decimal::MONEY);
@@ -36,6 +37,8 @@ class SalesReport
         return [
             'summary' => [
                 'transactions' => (int) $s->transactions,
+                // offline sales recorded later: their COGS is the average cost at POSTING time (docs/offline-pos-design.md §7, accounting policy)
+                'offline_posted' => (int) $s->offline_posted,
                 'gross_sales' => Decimal::round((string) $s->gross, Decimal::MONEY),
                 'discounts' => Decimal::round((string) $s->discounts, Decimal::MONEY),
                 'tax' => Decimal::round(Decimal::sub((string) $s->tax, Decimal::sub((string) $r->refunds, (string) $r->net)), Decimal::MONEY),

@@ -22,10 +22,13 @@ use App\Models\StockTransferLine;
 use App\Support\Tenancy\TenantContext;
 use App\Support\Tenancy\TenantResolver;
 use App\View\Composers\AppLayoutComposer;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -46,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
         TrustProxies::at(array_values(array_filter(array_map('trim', explode(',', (string) config('app.trusted_proxies'))))));
 
         $this->registerSchemaMacros();
+        $this->registerRateLimiters();
 
         PermissionGates::register();
 
@@ -103,6 +107,13 @@ class AppServiceProvider extends ServiceProvider
      * never reference another company's record. The referenced table must
      * have UNIQUE(id, company_id).
      */
+    /** Offline sync: per register (signed device header), then per user. */
+    private function registerRateLimiters(): void
+    {
+        RateLimiter::for('pos-sync', fn (Request $request) => Limit::perMinute(30)
+            ->by('pos-sync:'.($request->header('X-Pos-Device') ?: 'user:'.$request->user()?->id)));
+    }
+
     private function registerSchemaMacros(): void
     {
         Blueprint::macro('tenantForeign', function (string $column, string $on, string $scopeColumn = 'company_id', string $onDelete = 'restrict') {

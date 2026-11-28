@@ -13,6 +13,9 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Platform\CompanyController as PlatformCompanyController;
 use App\Http\Controllers\Platform\DashboardController as PlatformDashboardController;
 use App\Http\Controllers\Platform\PlanController as PlatformPlanController;
+use App\Http\Controllers\Pos\OfflineController as PosOfflineController;
+use App\Http\Controllers\Pos\OfflinePinController;
+use App\Http\Controllers\Pos\OfflineSyncController;
 use App\Http\Controllers\Purchasing\GoodsReceiptController;
 use App\Http\Controllers\Purchasing\PurchaseOrderPrintController;
 use App\Http\Controllers\Sales\ReceiptController;
@@ -72,9 +75,36 @@ Route::middleware('auth')->group(function () {
 
         // ---- Phase 3: POS & sales (no cashier shifts) --------------------
         Route::get('/pos', Pos\Terminal::class)->name('pos')->middleware('can:pos.access');
+
+        // ---- Offline POS foundation (docs/offline-pos-design.md) ---------
+        Route::prefix('pos/offline')->name('pos.offline.')->middleware('throttle:60,1')->group(function () {
+            Route::post('/provision', [PosOfflineController::class, 'provision'])->name('provision')->middleware('can:pos_devices.manage');
+            Route::middleware(['can:pos.access', 'pos.device'])->group(function () {
+                Route::post('/session', [PosOfflineController::class, 'session'])->name('session');
+                Route::delete('/session', [PosOfflineController::class, 'endSession'])->name('session.end');
+                Route::get('/catalogue', [PosOfflineController::class, 'catalogue'])->name('catalogue');
+                Route::get('/stock', [PosOfflineController::class, 'stock'])->name('stock');
+            });
+            // offline PIN unlock (Phase 4): set up / remove online; access list + unlock audit (sync-mode so a
+            // disabled register still learns that its PINs are gone and can report what happened)
+            Route::middleware(['can:pos.access', 'pos.device'])->group(function () {
+                Route::post('/pin', [OfflinePinController::class, 'store'])->name('pin.store');   // wrong passwords: 5 per 10 min per cashier+register (service)
+                Route::delete('/pin', [OfflinePinController::class, 'destroy'])->name('pin.destroy');
+            });
+            Route::middleware(['can:pos.access', 'pos.device:sync', 'throttle:pos-sync'])->group(function () {
+                Route::get('/access', [OfflinePinController::class, 'access'])->name('access');
+                Route::post('/unlock-events', [OfflinePinController::class, 'events'])->name('unlock-events');
+            });
+            // sales sync: a disabled/revoked register may still hand in sales it made earlier (flagged by history)
+            Route::middleware(['can:pos.access', 'pos.device:sync', 'throttle:pos-sync'])->group(function () {
+                Route::post('/sales', [OfflineSyncController::class, 'store'])->name('sales.sync');
+                Route::post('/sales/status', [OfflineSyncController::class, 'status'])->name('sales.status');
+            });
+        });
         Route::redirect('/my-sales', '/sales')->name('sales.mine');
         Route::get('/sales', Sales\SaleIndex::class)->name('sales.index');
         Route::get('/sales/reports', Sales\SalesReports::class)->name('sales.reports')->middleware('can:reports.view');
+        Route::get('/sales/offline-review', Sales\OfflineReview::class)->name('sales.offline-review')->middleware('can:sales.void');
         Route::get('/sales/{sale}', Sales\SaleShow::class)->name('sales.show');
         Route::get('/sales/{sale}/receipt', ReceiptController::class)->name('sales.receipt');
         Route::get('/customers', Customers\CustomerIndex::class)->name('customers.index')->middleware('can:customers.view');

@@ -56,6 +56,7 @@ class Navigation
                 ['label' => 'Point of sale', 'route' => 'pos', 'icon' => 'cart', 'can' => P::PosAccess],
                 ['label' => 'Sales', 'route' => 'sales.index', 'match' => 'sales.show', 'icon' => 'receipt', 'can' => [P::SalesView, P::SalesCreate]],
                 ['label' => 'Sales reports', 'route' => 'sales.reports', 'icon' => 'chart', 'can' => P::ReportsView],
+                ['label' => 'Offline sales review', 'route' => 'sales.offline-review', 'icon' => 'shield', 'can' => P::SalesVoid],
                 ['label' => 'Customers', 'route' => 'customers.index', 'icon' => 'users', 'can' => P::CustomersView],
                 ['label' => 'Payment methods', 'route' => 'settings.payment-methods', 'icon' => 'wallet', 'can' => P::PaymentMethodsManage],
             ]],

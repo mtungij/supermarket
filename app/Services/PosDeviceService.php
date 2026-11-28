@@ -10,6 +10,8 @@ use App\Models\Company;
 use App\Models\PosDevice;
 use App\Models\StockLocation;
 use App\Models\User;
+use App\Services\Pos\Offline\OfflineCredentialService;
+use App\Services\Pos\Offline\OfflineDeviceService;
 use App\Support\Tenancy\TenantViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -41,10 +43,15 @@ class PosDeviceService
         });
     }
 
-    public function revoke(PosDevice $device): void
+    public function revoke(PosDevice $device, ?User $by = null): void
     {
         $device->status = PosDeviceStatus::Revoked;
         $device->save();
+        // offline sync checks this history: sales made after it need a manager's review
+        $device->recordEvent('revoked', 'active', 'revoked', $by ?? auth()->user());
+        // offline grants end with the device (signed requests already fail on status)
+        app(OfflineDeviceService::class)->revokeGrants($device);
+        app(OfflineCredentialService::class)->revokeForDevice($device, 'device_revoked', $by ?? auth()->user());
     }
 
     /**

@@ -18,6 +18,11 @@
             <x-ui.stat-card :label="__('Estimated gross profit')" :value="Decimal::format($s['gross_profit'])" icon="chart" />
         @endif
     </div>
+    @if ($financial && ($s['offline_posted'] ?? 0) > 0)
+        <p class="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-100" data-offline-cogs-note>
+            {{ __(':n sales in this period were made offline and recorded later. Their cost of goods (and so their gross profit) uses the average cost when they were recorded.', ['n' => $s['offline_posted']]) }}
+        </p>
+    @endif
     <div class="grid gap-4 lg:grid-cols-2">
         @foreach ([['by_product', __('Top-selling products')], ['by_category', __('Sales by category')], ['by_cashier', __('Sales by cashier')], ['by_branch', __('Sales by branch')], ['by_payment', __('Sales by payment method')], ['refunds_by_method', __('Refunds by method')]] as [$key, $title])
             <section class="card">

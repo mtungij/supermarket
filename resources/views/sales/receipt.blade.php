@@ -43,6 +43,10 @@
         <div class="rule"></div>
         <div class="row"><span>{{ __('Sale') }}</span><span class="bold">{{ $sale->sale_number }}</span></div>
         <div class="row"><span>{{ __('Date') }}</span><span>{{ $sale->sold_at->timezone($tz)->format('d/m/Y H:i') }}</span></div>
+        @if ($sale->offline_local_ref)
+            <div class="row"><span>{{ __('Offline ref') }}</span><span>{{ $sale->offline_local_ref }}</span></div>
+            <div class="center muted">{{ __('Sold offline, recorded :time', ['time' => $sale->created_at->timezone($tz)->format('d/m/Y H:i')]) }}</div>
+        @endif
         <div class="row"><span>{{ __('Cashier') }}</span><span>{{ $sale->cashier->name }}</span></div>
         @if ($sale->device)<div class="row"><span>{{ __('Register') }}</span><span>{{ $sale->device->name }}</span></div>@endif
         @if ($sale->customer)<div class="row"><span>{{ __('Customer') }}</span><span>{{ $sale->customer->name }}</span></div>@endif

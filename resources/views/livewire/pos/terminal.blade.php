@@ -32,6 +32,7 @@
         <div class="grid gap-4 pb-28 lg:grid-cols-[minmax(0,1fr)_380px] lg:pb-0 2xl:grid-cols-[minmax(0,1fr)_440px]">
             {{-- LEFT: scan, search, cart --}}
             <section class="min-w-0 space-y-3">
+                <x-pos.offline-readiness :device="$device" :branch="$branch" />
                 @if ($exchange)
                     <div class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-900/30 dark:text-sky-100">{{ __('Exchange for return :ref · credit :amount', ['ref' => $exchange->return_number, 'amount' => Decimal::format($exchange->refund_total)]) }}</div>
                 @endif

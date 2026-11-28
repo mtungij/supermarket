@@ -1,4 +1,4 @@
-@props(['title' => null])
+@props(['title' => null, 'pwa' => false])
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full">
 <head>
@@ -13,8 +13,14 @@
         try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
     </script>
 
+    @if ($pwa)
+        {{-- Installable POS (offline foundation): manifest + service worker registered by pos/offline/online.js --}}
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="#059669">
+        <link rel="apple-touch-icon" href="/images/pwa/apple-touch-icon.png">
+    @endif
     @fonts
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(array_merge(['resources/css/app.css', 'resources/js/app.js'], $pwa ? ['resources/js/pos/offline/online.js'] : []))
     @livewireStyles
 </head>
 <body {{ $attributes->merge(['class' => 'h-full bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100']) }}>

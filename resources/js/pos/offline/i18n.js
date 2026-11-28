@@ -1,0 +1,173 @@
+/**
+ * Strings for the offline shell (it is cached once and cannot ask the server
+ * for translations). Language = the one last used on the online POS.
+ */
+const STRINGS = {
+    en: {
+        status_online: 'Online', status_offline: 'Offline', status_syncing: 'Syncing', status_failed: 'Sync failed',
+        last_sync: 'Last sync', never_synced: 'Never synced', retry_sync: 'Retry sync', sync_failed: 'Sync failed',
+        products_n: ':n products', cashier: 'Cashier', lock: 'Lock till',
+        unsupported: 'This browser cannot run the offline POS', unsupported_help: 'Use a current Chrome, Edge, Firefox or Safari over HTTPS.',
+        not_set_up: 'This device is not set up for offline selling', not_set_up_help: 'Open the POS while online. A manager can enable offline selling for this register on this browser.',
+        open_online: 'Open the online POS',
+        blocked: 'Offline selling is turned off for this register', blocked_help: 'A manager turned it off, revoked the register or set it up on another browser. Sales already saved on this device are kept.',
+        locked: 'Till locked', locked_help: 'Sign in on the online POS to sell offline on this till. Offline access ends when you lock the till or log out.',
+        no_catalogue: 'The product list is not on this device yet', no_catalogue_help: 'Open the POS once while online to download the product list.',
+        session_until: 'Offline access for this cashier until :time.',
+        scan_label: 'Scan a barcode or search', scan_placeholder: 'Barcode, SKU or product name',
+        not_found: 'No product found for :code.', available: 'Available', tax: 'Tax',
+        no_price: ':product has no selling price yet. Ask a manager to set the price.',
+        prices_stale: 'A scheduled price change has started since the last sync. Connect to refresh prices.',
+        error: 'Something went wrong',
+        offline_mode: 'Offline checkout · pending sync.', offline_mode_help: 'Cash sales are saved on this device and are NOT yet recorded on the server.',
+        back_online: 'The connection is back. Finish this sale here, or', tab_sell: 'Sell', tab_pending: 'Pending sales',
+        cart_empty: 'Scan a product to start a sale.', qty: 'Quantity', unit: 'Unit', discount: 'Discount', remove: 'Remove',
+        est_stock: 'Est. stock', stock_warning: 'More than the estimated stock (:left :unit). The sale is allowed and will be checked when it syncs.',
+        stock_stale: 'Stock figures are from :time and may be out of date.',
+        cash_received: 'Cash received', cash_only: 'Cash only while offline: no credit, card, mobile money, refunds or voids.',
+        complete: 'Complete cash sale', clear_cart: 'Clear cart', no_cash_method: 'No active cash payment method. Ask a manager.',
+        cart_not_saved: 'The cart could not be saved on this device; it is kept on screen until the sale completes.',
+        not_saved_title: 'SALE NOT SAVED. Do not hand over the goods as a completed sale.',
+        save_storage_full: 'This device is out of storage space. Free space or sync, then try again.',
+        save_storage_failed: 'The sale could not be saved on this device. Try again; if it keeps failing, use the online POS.',
+        save_session_expired: 'Offline access for this cashier has ended. Sign in on the online POS.',
+        save_invalid_cart: 'Fix the cart lines first.', save_no_cash_method: 'No active cash payment method. Ask a manager.',
+        saved_title: 'Saved on this device: :ref', saved_help: 'This sale is kept on this till until it can be sent to the server. Print the receipt for the customer.',
+        print_receipt: 'Print receipt', new_sale: 'New sale', receipt: 'Receipt',
+        pending_title: 'Sales saved on this device', pending_help: 'These sales are kept until the server confirms them. They cannot be edited or deleted here.',
+        pending_empty: 'No offline sales on this device.', pending_n: ':n pending sync', pending_kept: ':n offline sales are kept on this device, waiting for sync.',
+        items_n: ':n lines', integrity_failed: 'Record changed after completion: a manager must check it.', export: 'Export (file)',
+        st_pending: 'Pending sync', st_synced: 'Synced', st_needs_review: 'Needs review', st_rejected: 'Not recorded',
+        storage_unavailable: 'This browser is not storing data', storage_unavailable_help: 'Private/incognito windows or blocked site storage cannot keep offline sales. Use a normal window.',
+        storage_not_persistent: 'The browser may clear offline data if the device runs low on space: install the POS app and sync often.',
+        e_not_in_catalogue: 'No longer in the product list on this device. Remove the line.', e_no_price: ':product has no selling price yet. Ask a manager to set the price.',
+        e_qty_decimals: 'Enter a quantity with at most 4 decimal places.', e_qty_positive: 'The quantity must be greater than zero.',
+        e_qty_inexact: 'This quantity cannot be represented exactly in :base.', e_qty_whole: ':product is counted in whole :base.',
+        e_discount_invalid: 'Enter a valid discount.', e_discount_range: 'The discount must be between 0 and the line amount.',
+        e_discount_not_allowed: 'You are not allowed to give discounts.', e_cash_positive: 'Enter the cash received.', e_cash_short: 'Payment is short by :amount.',
+        r_pending: 'PENDING SYNC — Not yet recorded on server', r_pending_sub: 'Offline sale: no official invoice number yet', r_ref: 'Local ref', r_date: 'Date',
+        r_register: 'Register', r_subtotal: 'Subtotal', r_discount: 'Discount', r_vat_incl: 'VAT (included)', r_vat: 'VAT', r_total: 'TOTAL', r_cash: 'Cash received', r_change: 'Change',
+        r_synced: 'RECORDED ON SERVER as :ref', r_synced_sub: 'Synchronised :time. Official receipt available.', r_copy_of: 'Copy of offline receipt :ref',
+        r_review: 'NOT YET RECORDED — awaiting manager review', r_review_sub: 'The server found a problem; a manager will decide.',
+        r_not_recorded: 'NOT RECORDED ON SERVER', r_not_recorded_sub: 'See the manager about this sale.',
+        st_closed: 'Closed by manager', synced_n: ':n synced', review_n: ':n need review', rejected_n: ':n not recorded',
+        sync_now: 'Retry sync', official_receipt: 'Official receipt', server_ref: 'Server sale', sync_signed_out: 'Sign in on the online POS to send the pending sales.',
+        tab_sync: 'Sync', sync_title: 'Synchronisation', last_ok_sync: 'Last successful sync', last_attempt: 'Last attempt', next_steps: 'What to do',
+        n_offline: 'No internet: sales are kept on this till and sent automatically when the connection returns.',
+        n_signed_out: 'Signed out of ShopPilot: sign in on the online POS so the sales can be sent.',
+        n_forbidden: 'The person signed in on this till may not send sales (account deactivated or no POS rights). A manager or another cashier should sign in on the online POS.',
+        n_network: 'The server could not be reached: it will be tried again automatically. Check the internet connection.',
+        n_device: 'This register may not send sales any more (turned off, revoked or set up elsewhere). Ask a manager; use Export on Pending sales.',
+        n_branch: 'You are signed in to another branch: switch to this register\'s branch on the online POS.',
+        n_other: 'Sync problem (:error): it will be retried. If it continues, ask a manager.',
+        n_retrying: ':n sales will be retried automatically.', n_review: ':n sales wait for a manager (Offline sales review). Keep their receipts.',
+        n_rejected: ':n sales were not recorded: show their receipts to a manager.', n_all_good: 'Everything on this till has been sent.',
+        sync_never_delete: 'Completed sales cannot be edited or deleted on the till. They stay here until the server confirms them.',
+        save_clock_back: 'The device clock was set back. Correct the date and time, then try again.',
+        u_title: 'Unlock offline with your PIN', u_help: 'A cashier who set an offline PIN on this till can unlock it without internet.',
+        u_until: 'offline access until :time', u_unlock_as: 'Unlock as :name', u_enter: 'PIN for :name', u_unlock: 'Unlock', u_checking: 'Checking…',
+        u_revocation_note: 'While offline this till cannot check whether a cashier\'s access was withdrawn. Every offline sale is checked again by the server when it is sent.',
+        u_grant_expired: 'Offline access expired: sign in online.', u_disabled: 'PIN disabled after too many wrong tries: set a new PIN online.', u_locked_until: 'Locked until :time',
+        u_e_wrong_pin: 'Wrong PIN. :left more tries before a waiting time starts.', u_e_locked: 'Too many wrong PINs. Try again after :time.',
+        u_e_disabled: 'Too many wrong PINs: this PIN is disabled. Sign in online and set a new PIN.', u_e_grant_expired: 'Offline access has expired. Sign in online.',
+        u_e_no_credential: 'No offline PIN for this cashier on this till.', u_e_blocked: 'Offline selling is turned off for this register.',
+        u_e_clock_back: 'The device clock was set back. Correct the date and time.', u_e_policy: 'This PIN is not allowed.',
+        sync_reason: 'Reason', next_try: 'Next try :time', reconcile_note: 'A manager reviews this sale on the Offline sales page. Keep the offline receipt.',
+
+    },
+    sw: {
+        status_online: 'Mtandaoni', status_offline: 'Nje ya mtandao', status_syncing: 'Inasawazisha', status_failed: 'Usawazishaji umeshindwa',
+        last_sync: 'Usawazishaji wa mwisho', never_synced: 'Haijawahi kusawazishwa', retry_sync: 'Jaribu tena', sync_failed: 'Usawazishaji umeshindwa',
+        products_n: 'Bidhaa :n', cashier: 'Keshia', lock: 'Funga kaunta',
+        unsupported: 'Kivinjari hiki hakiwezi kuendesha POS bila mtandao', unsupported_help: 'Tumia Chrome, Edge, Firefox au Safari ya sasa kupitia HTTPS.',
+        not_set_up: 'Kifaa hiki hakijaandaliwa kuuza bila mtandao', not_set_up_help: 'Fungua POS ukiwa mtandaoni. Meneja anaweza kuwasha uuzaji bila mtandao kwa rejista hii kwenye kivinjari hiki.',
+        open_online: 'Fungua POS ya mtandaoni',
+        blocked: 'Uuzaji bila mtandao umezimwa kwa rejista hii', blocked_help: 'Meneja ameuzima, ameifuta rejista au ameiandaa kwenye kivinjari kingine. Mauzo yaliyohifadhiwa kwenye kifaa hiki yanabaki.',
+        locked: 'Kaunta imefungwa', locked_help: 'Ingia kwenye POS ya mtandaoni ili kuuza bila mtandao kwenye kaunta hii. Ruhusa inaisha ukifunga kaunta au ukitoka.',
+        no_catalogue: 'Orodha ya bidhaa bado haipo kwenye kifaa hiki', no_catalogue_help: 'Fungua POS mara moja ukiwa mtandaoni ili kupakua orodha ya bidhaa.',
+        session_until: 'Ruhusa ya kuuza bila mtandao kwa keshia huyu hadi :time.',
+        scan_label: 'Skani barcode au tafuta', scan_placeholder: 'Barcode, SKU au jina la bidhaa',
+        not_found: 'Hakuna bidhaa ya :code.', available: 'Zilizopo', tax: 'Kodi',
+        no_price: ':product haina bei ya kuuza bado. Mwombe meneja aweke bei.',
+        prices_stale: 'Mabadiliko ya bei yaliyopangwa yameanza tangu usawazishaji wa mwisho. Unganisha mtandao kusasisha bei.',
+        error: 'Kuna tatizo',
+        offline_mode: 'Mauzo bila mtandao · yanasubiri kusawazishwa.', offline_mode_help: 'Mauzo ya pesa taslimu yanahifadhiwa kwenye kifaa hiki na BADO hayajarekodiwa kwenye seva.',
+        back_online: 'Mtandao umerudi. Maliza mauzo haya hapa, au', tab_sell: 'Uza', tab_pending: 'Mauzo yanayosubiri',
+        cart_empty: 'Skani bidhaa kuanza mauzo.', qty: 'Idadi', unit: 'Kipimo', discount: 'Punguzo', remove: 'Ondoa',
+        est_stock: 'Stoo (makadirio)', stock_warning: 'Zaidi ya stoo iliyokadiriwa (:left :unit). Mauzo yanaruhusiwa na yatakaguliwa wakati wa kusawazisha.',
+        stock_stale: 'Takwimu za stoo ni za :time na huenda zimepitwa na wakati.',
+        cash_received: 'Pesa iliyopokelewa', cash_only: 'Pesa taslimu tu ukiwa nje ya mtandao: hakuna mkopo, kadi, pesa ya simu, marejesho wala kufuta mauzo.',
+        complete: 'Kamilisha mauzo ya pesa taslimu', clear_cart: 'Futa kikapu', no_cash_method: 'Hakuna njia ya malipo ya pesa taslimu. Mwombe meneja.',
+        cart_not_saved: 'Kikapu hakikuweza kuhifadhiwa kwenye kifaa; kinabaki kwenye skrini hadi mauzo yakamilike.',
+        not_saved_title: 'MAUZO HAYAJAHIFADHIWA. Usikabidhi bidhaa kama mauzo yaliyokamilika.',
+        save_storage_full: 'Nafasi ya kuhifadhi kwenye kifaa imejaa. Ongeza nafasi au sawazisha, kisha jaribu tena.',
+        save_storage_failed: 'Mauzo hayakuweza kuhifadhiwa kwenye kifaa. Jaribu tena; yakiendelea kushindwa, tumia POS ya mtandaoni.',
+        save_session_expired: 'Ruhusa ya keshia huyu ya bila mtandao imeisha. Ingia kwenye POS ya mtandaoni.',
+        save_invalid_cart: 'Rekebisha mistari ya kikapu kwanza.', save_no_cash_method: 'Hakuna njia ya malipo ya pesa taslimu. Mwombe meneja.',
+        saved_title: 'Imehifadhiwa kwenye kifaa: :ref', saved_help: 'Mauzo haya yanabaki kwenye kaunta hii hadi yatumwe kwenye seva. Chapisha risiti kwa mteja.',
+        print_receipt: 'Chapisha risiti', new_sale: 'Mauzo mapya', receipt: 'Risiti',
+        pending_title: 'Mauzo yaliyohifadhiwa kwenye kifaa hiki', pending_help: 'Mauzo haya yanabaki hadi seva iyathibitishe. Hayawezi kuhaririwa wala kufutwa hapa.',
+        pending_empty: 'Hakuna mauzo ya bila mtandao kwenye kifaa hiki.', pending_n: ':n yanasubiri kusawazishwa', pending_kept: 'Mauzo :n ya bila mtandao yamehifadhiwa kwenye kifaa hiki, yakisubiri kusawazishwa.',
+        items_n: 'mistari :n', integrity_failed: 'Rekodi imebadilishwa baada ya kukamilika: meneja lazima aikague.', export: 'Hamisha (faili)',
+        st_pending: 'Inasubiri kusawazishwa', st_synced: 'Imesawazishwa', st_needs_review: 'Inahitaji ukaguzi', st_rejected: 'Haijarekodiwa',
+        storage_unavailable: 'Kivinjari hiki hakihifadhi data', storage_unavailable_help: 'Dirisha la faragha au hifadhi iliyozuiwa haiwezi kuhifadhi mauzo ya bila mtandao. Tumia dirisha la kawaida.',
+        storage_not_persistent: 'Kivinjari kinaweza kufuta data ya bila mtandao nafasi ikipungua: sakinisha programu ya POS na sawazisha mara kwa mara.',
+        e_not_in_catalogue: 'Haipo tena kwenye orodha ya bidhaa ya kifaa hiki. Ondoa mstari.', e_no_price: ':product haina bei ya kuuza bado. Mwombe meneja aweke bei.',
+        e_qty_decimals: 'Weka idadi yenye desimali zisizozidi 4.', e_qty_positive: 'Idadi lazima iwe zaidi ya sifuri.',
+        e_qty_inexact: 'Idadi hii haiwezi kuwakilishwa kwa usahihi katika :base.', e_qty_whole: ':product inahesabiwa kwa :base kamili.',
+        e_discount_invalid: 'Weka punguzo sahihi.', e_discount_range: 'Punguzo lazima liwe kati ya 0 na kiasi cha mstari.',
+        e_discount_not_allowed: 'Huruhusiwi kutoa punguzo.', e_cash_positive: 'Weka pesa iliyopokelewa.', e_cash_short: 'Malipo yamepungua kwa :amount.',
+        r_pending: 'INASUBIRI KUSAWAZISHWA — Bado haijarekodiwa kwenye seva', r_pending_sub: 'Mauzo bila mtandao: bado hakuna namba rasmi ya ankara', r_ref: 'Kumb. ya ndani', r_date: 'Tarehe',
+        r_register: 'Rejista', r_subtotal: 'Jumla ndogo', r_discount: 'Punguzo', r_vat_incl: 'VAT (imejumuishwa)', r_vat: 'VAT', r_total: 'JUMLA', r_cash: 'Pesa iliyopokelewa', r_change: 'Chenji',
+        r_synced: 'IMEREKODIWA KWENYE SEVA kama :ref', r_synced_sub: 'Imesawazishwa :time. Risiti rasmi ipo.', r_copy_of: 'Nakala ya risiti ya bila mtandao :ref',
+        r_review: 'BADO HAIJAREKODIWA — inasubiri ukaguzi wa meneja', r_review_sub: 'Seva imeona tatizo; meneja ataamua.',
+        r_not_recorded: 'HAIJAREKODIWA KWENYE SEVA', r_not_recorded_sub: 'Muone meneja kuhusu mauzo haya.',
+        st_closed: 'Imefungwa na meneja', synced_n: ':n yamesawazishwa', review_n: ':n yanahitaji ukaguzi', rejected_n: ':n hayajarekodiwa',
+        sync_now: 'Jaribu kusawazisha', official_receipt: 'Risiti rasmi', server_ref: 'Mauzo ya seva', sync_signed_out: 'Ingia kwenye POS ya mtandaoni ili kutuma mauzo yanayosubiri.',
+        tab_sync: 'Usawazishaji', sync_title: 'Usawazishaji', last_ok_sync: 'Usawazishaji uliofanikiwa mwisho', last_attempt: 'Jaribio la mwisho', next_steps: 'Cha kufanya',
+        n_offline: 'Hakuna intaneti: mauzo yanahifadhiwa kwenye kaunta hii na yatatumwa yenyewe mtandao ukirudi.',
+        n_signed_out: 'Umetoka kwenye ShopPilot: ingia kwenye POS ya mtandaoni ili mauzo yatumwe.',
+        n_forbidden: 'Aliyeingia kwenye kaunta hii hawezi kutuma mauzo (akaunti imezimwa au hana ruhusa ya POS). Meneja au keshia mwingine aingie kwenye POS ya mtandaoni.',
+        n_network: 'Seva haikupatikana: itajaribiwa tena yenyewe. Hakiki muunganisho wa intaneti.',
+        n_device: 'Rejista hii huenda hairuhusiwi kutuma mauzo tena (imezimwa, imefutwa au imeandaliwa kwingine). Muone meneja; tumia Hamisha kwenye Mauzo yanayosubiri.',
+        n_branch: 'Umeingia kwenye tawi lingine: hamia tawi la rejista hii kwenye POS ya mtandaoni.',
+        n_other: 'Tatizo la usawazishaji (:error): litajaribiwa tena. Likiendelea, muone meneja.',
+        n_retrying: 'Mauzo :n yatajaribiwa tena yenyewe.', n_review: 'Mauzo :n yanasubiri meneja (Ukaguzi wa mauzo ya bila mtandao). Hifadhi risiti zake.',
+        n_rejected: 'Mauzo :n hayakurekodiwa: onyesha risiti zake kwa meneja.', n_all_good: 'Kila kitu kwenye kaunta hii kimetumwa.',
+        sync_never_delete: 'Mauzo yaliyokamilika hayawezi kuhaririwa wala kufutwa kwenye kaunta. Yanabaki hapa hadi seva iyathibitishe.',
+        save_clock_back: 'Saa ya kifaa imerudishwa nyuma. Rekebisha tarehe na saa, kisha jaribu tena.',
+        u_title: 'Fungua bila mtandao kwa PIN yako', u_help: 'Keshia aliyeweka PIN ya bila mtandao kwenye kaunta hii anaweza kuifungua bila intaneti.',
+        u_until: 'ruhusa ya bila mtandao hadi :time', u_unlock_as: 'Fungua kama :name', u_enter: 'PIN ya :name', u_unlock: 'Fungua', u_checking: 'Inakagua…',
+        u_revocation_note: 'Ikiwa nje ya mtandao kaunta hii haiwezi kujua kama ruhusa ya keshia imeondolewa. Kila mauzo ya bila mtandao yanakaguliwa tena na seva yanapotumwa.',
+        u_grant_expired: 'Ruhusa ya bila mtandao imeisha: ingia mtandaoni.', u_disabled: 'PIN imezimwa baada ya makosa mengi: weka PIN mpya mtandaoni.', u_locked_until: 'Imefungwa hadi :time',
+        u_e_wrong_pin: 'PIN si sahihi. Majaribio :left zaidi kabla ya muda wa kusubiri kuanza.', u_e_locked: 'PIN zisizo sahihi nyingi. Jaribu tena baada ya :time.',
+        u_e_disabled: 'PIN zisizo sahihi nyingi: PIN hii imezimwa. Ingia mtandaoni na uweke PIN mpya.', u_e_grant_expired: 'Ruhusa ya bila mtandao imeisha. Ingia mtandaoni.',
+        u_e_no_credential: 'Hakuna PIN ya bila mtandao kwa keshia huyu kwenye kaunta hii.', u_e_blocked: 'Uuzaji bila mtandao umezimwa kwa rejista hii.',
+        u_e_clock_back: 'Saa ya kifaa imerudishwa nyuma. Rekebisha tarehe na saa.', u_e_policy: 'PIN hii hairuhusiwi.',
+        sync_reason: 'Sababu', next_try: 'Jaribio lijalo :time', reconcile_note: 'Meneja anakagua mauzo haya kwenye ukurasa wa Mauzo ya bila mtandao. Hifadhi risiti ya bila mtandao.',
+
+    },
+};
+
+let lang = 'en';
+
+export function setLang(l) {
+    lang = STRINGS[l] ? l : 'en';
+    document.documentElement.lang = lang;
+}
+
+export function t(key, params = {}) {
+    let s = STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+    for (const [k, v] of Object.entries(params)) s = s.split(`:${k}`).join(v);
+    return s;
+}
+
+const num = (v, min, max) => new Intl.NumberFormat('en-US', { minimumFractionDigits: min, maximumFractionDigits: max }).format(Number(v || 0));
+
+export const money = (v, currency) => `${currency || ''} ${num(v, 2, 2)}`.trim();
+export const qty = (v) => num(v, 0, 4);
+export function dateTime(iso, timeZone) {
+    if (!iso) return '';
+    const opts = { dateStyle: 'medium', timeStyle: 'short' };
+    try { return new Date(iso).toLocaleString(lang === 'sw' ? 'sw-TZ' : 'en-GB', timeZone ? { ...opts, timeZone } : opts); } catch (_) { return new Date(iso).toLocaleString(); }
+}

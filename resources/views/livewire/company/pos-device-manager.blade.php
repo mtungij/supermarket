@@ -71,8 +71,28 @@
                                 {{ $device->receipt_paper_width }} mm · {{ $device->stockLocation ? __($device->stockLocation->name) : __('Branch default') }}
                             @endif
                         </td>
-                        <td class="px-4 py-3">{{ __(ucfirst($device->status->value)) }}</td>
+                        <td class="px-4 py-3">{{ __(ucfirst($device->status->value)) }}
+                            @if ($device->offline_enabled && $device->status !== $revoked)
+                                <span class="mt-1 block text-xs text-slate-500" data-offline-enabled>{{ __('Offline selling on since :date', ['date' => $device->offline_provisioned_at?->format('d M Y H:i')]) }}</span>
+                                <span class="block text-xs text-slate-500" data-active-pins>{{ trans_choice(':n cashier with an offline PIN|:n cashiers with an offline PIN', $device->active_pins, ['n' => $device->active_pins]) }}</span>
+                            @endif
+                                @if ($device->offline_reported_at)
+                                    @php($stale = $device->offline_pending_count > 0 && ($device->offline_oldest_pending_at?->lt(now()->subDay()) || $device->offline_reported_at->lt(now()->subDay())))
+                                    <span @class(['block text-xs', 'font-semibold text-amber-700 dark:text-amber-300' => $device->offline_pending_count > 0 || $device->offline_review_count > 0, 'text-slate-500' => ! $device->offline_pending_count && ! $device->offline_review_count]) data-pending-report>
+                                        {{ __(':n offline sales waiting on this till (:value), :r for review · reported :time', ['n' => $device->offline_pending_count, 'value' => \App\Support\Decimal::format((string) $device->offline_pending_value), 'r' => $device->offline_review_count, 'time' => $device->offline_reported_at->diffForHumans()]) }}
+                                        @if ($stale) · {{ __('older than a day: check this till') }}@endif
+                                    </span>
+                                @endif
+                        </td>
                         <td class="px-4 py-3 text-right">
+                            @if ($canManage && $device->active_pins > 0)
+                                <button type="button" wire:click="resetPins('{{ $device->uuid }}')" wire:confirm="{{ __('Withdraw every offline PIN on this register? Cashiers must sign in online and set a new PIN. Sales waiting on the till are kept.') }}"
+                                        class="inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40" data-reset-pins>{{ __('Reset offline PINs') }}</button>
+                            @endif
+                            @if ($canManage && $device->status !== $revoked && $device->offline_enabled)
+                                <button type="button" wire:click="disableOffline('{{ $device->uuid }}')" wire:confirm="{{ __('Turn off offline selling on this register? Its browser can no longer sell offline or download the catalogue. Sales already waiting on it are kept on the device.') }}"
+                                        class="inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40" data-disable-offline>{{ __('Turn off offline') }}</button>
+                            @endif
                             @if ($canManage && $device->status !== $revoked)
                                 <button type="button" wire:click="revoke('{{ $device->uuid }}')" wire:confirm="{{ __('Revoke this device? It will no longer be able to sync.') }}"
                                         class="inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">{{ __('Revoke') }}</button>
