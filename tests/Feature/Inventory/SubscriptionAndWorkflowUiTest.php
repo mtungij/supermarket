@@ -12,11 +12,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesInventory;
 use Tests\Concerns\CreatesTenants;
+use Tests\Concerns\WithVat;
 use Tests\TestCase;
 
 class SubscriptionAndWorkflowUiTest extends TestCase
 {
-    use CreatesInventory, CreatesTenants, RefreshDatabase;
+    use CreatesInventory, CreatesTenants, RefreshDatabase, WithVat;
 
     protected bool $seed = true;
 

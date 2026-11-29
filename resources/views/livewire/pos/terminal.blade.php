@@ -130,7 +130,7 @@
                                 @elseif (Decimal::isPositive($row['money']['discount']))
                                     <span class="text-sm">−{{ Decimal::format($row['money']['discount']) }}</span>
                                 @endif
-                                <span class="text-xs text-slate-500">{{ __('VAT') }} {{ Decimal::trim($row['rate']) }}% · {{ Decimal::format($row['money']['tax']) }}</span>
+                                @if (Decimal::isPositive((string) $row['rate']))<span class="text-xs text-slate-500">{{ __('VAT') }} {{ Decimal::trim($row['rate']) }}% · {{ Decimal::format($row['money']['tax']) }}</span>@endif
                                 <button type="button" wire:click="remove('{{ $key }}')" class="ml-auto min-h-11 rounded-lg px-3 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">{{ __('Remove') }}</button>
                             </div>
                             @if ($row['error']) <p class="form-error">{{ $row['error'] }}</p> @endif
@@ -183,7 +183,7 @@
                     <dl class="space-y-1 text-sm">
                         <div class="flex justify-between"><dt class="text-slate-500">{{ __('Subtotal') }}</dt><dd class="tabular-nums">{{ Decimal::format($summary['totals']['subtotal']) }}</dd></div>
                         <div class="flex justify-between"><dt class="text-slate-500">{{ __('Discount') }}</dt><dd class="tabular-nums">−{{ Decimal::format($summary['totals']['discount']) }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-slate-500">{{ $summary['inclusive'] ? __('VAT (included)') : __('VAT') }}</dt><dd class="tabular-nums">{{ Decimal::format($summary['totals']['tax']) }}</dd></div>
+                        @if (Decimal::isPositive((string) $summary['totals']['tax']))<div class="flex justify-between"><dt class="text-slate-500">{{ $summary['inclusive'] ? __('VAT (included)') : __('VAT') }}</dt><dd class="tabular-nums">{{ Decimal::format($summary['totals']['tax']) }}</dd></div>@endif
                     </dl>
                     <div class="flex items-end justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
                         <span class="font-semibold">{{ __('Total') }}</span>

@@ -39,6 +39,9 @@ class PdfRenderer
     /** Current ink: true = red, false = body colour, null = something else (forces the next change). */
     private ?bool $red = null;
 
+    /** Tone of the row being drawn ('loss' | 'profit' | null). */
+    private ?string $tone = null;
+
     public function render(ReportDocument $doc, ReportContext $context): string
     {
         self::configure();
@@ -219,6 +222,8 @@ class PdfRenderer
     private function row(array $cells, bool $zebra, bool $totalLine, bool $span = false): void
     {
         $pdf = $this->pdf;
+        $this->tone = $cells['_tone'] ?? null;
+        unset($cells['_tone']);
         $lines = 1;
         $texts = [];
         $layout = $this->layout;
@@ -259,7 +264,12 @@ class PdfRenderer
 
         $y = $pdf->GetY();
         $x = $pdf->getMargins()['left'];
-        $pdf->SetFillColor(248, 250, 252);
+        if ($this->tone === 'loss') {
+            $pdf->SetFillColor(254, 242, 242);              // subtle red: this line would sell below cost
+            $zebra = true;
+        } else {
+            $pdf->SetFillColor(248, 250, 252);
+        }
         if ($totalLine) {
             $pdf->SetDrawColor(15, 23, 42);
             $pdf->Line($x, $y, $x + $this->printable(), $y);
@@ -285,6 +295,7 @@ class PdfRenderer
             }
             $x += $w;
         }
+        $this->tone = null;
         $this->color('', 'text');
         $pdf->SetY($y + $h);
     }
@@ -385,7 +396,13 @@ class PdfRenderer
     /** Negative amounts / margins in red, so losses stand out (colour operators only on change). */
     private function color(string $text, string $type): void
     {
-        $negative = $type !== 'text' && $type !== 'date' && $text !== '' && ($text[0] === '-' || str_starts_with($text, '−'));
+        if ($type === 'status' && $text !== '' && $this->tone !== null) {
+            $this->tone === 'loss' ? $this->pdf->SetTextColor(185, 28, 28) : $this->pdf->SetTextColor(4, 120, 87);
+            $this->red = null;
+
+            return;
+        }
+        $negative = $type !== 'text' && $type !== 'date' && $type !== 'status' && $text !== '' && ($text[0] === '-' || str_starts_with($text, '−'));
         if ($negative !== $this->red) {
             $this->red = $negative;
             $negative ? $this->pdf->SetTextColor(185, 28, 28) : $this->pdf->SetTextColor(15, 23, 42);

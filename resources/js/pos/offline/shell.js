@@ -398,7 +398,7 @@ function renderCheckout() {
         <dl class="space-y-1 text-sm" data-totals>
             <div class="flex justify-between"><dt class="text-slate-500">${esc(t('r_subtotal'))}</dt><dd class="tabular-nums">${esc(D.format(T.subtotal))}</dd></div>
             <div class="flex justify-between"><dt class="text-slate-500">${esc(t('r_discount'))}</dt><dd class="tabular-nums">−${esc(D.format(T.discount))}</dd></div>
-            <div class="flex justify-between"><dt class="text-slate-500">${esc(state.meta.settings.prices_include_tax ? t('r_vat_incl') : t('r_vat'))}</dt><dd class="tabular-nums" data-total-tax>${esc(D.format(T.tax))}</dd></div>
+            <div class="flex justify-between" ${D.isPositive(T.tax) ? '' : 'hidden'}><dt class="text-slate-500">${esc(state.meta.settings.prices_include_tax ? t('r_vat_incl') : t('r_vat'))}</dt><dd class="tabular-nums" data-total-tax>${esc(D.format(T.tax))}</dd></div>
             <div class="flex items-baseline justify-between border-t border-slate-100 pt-2 dark:border-slate-700"><dt class="font-semibold">${esc(t('r_total'))}</dt><dd class="text-2xl font-bold tabular-nums" data-total>${esc(cur)} ${esc(D.format(T.total))}</dd></div>
         </dl>
         ${noCash ? `<p class="text-sm text-red-700" role="alert">${esc(t('no_cash_method'))}</p>` : ''}

@@ -112,6 +112,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/sales/{sale}', Sales\SaleShow::class)->name('sales.show');
         Route::get('/sales/{sale}/receipt', ReceiptController::class)->name('sales.receipt');
         Route::get('/customers', Customers\CustomerIndex::class)->name('customers.index')->middleware('can:customers.view');
+        Route::get('/settings/company', Settings\CompanySettings::class)->name('settings.company')->middleware('can:settings.manage');
         Route::get('/settings/payment-methods', Settings\PaymentMethodIndex::class)->name('settings.payment-methods')->middleware('can:payment_methods.manage');
 
         // ---- Phase 2: catalogue ----------------------------------------

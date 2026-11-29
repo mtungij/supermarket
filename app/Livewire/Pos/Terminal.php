@@ -492,7 +492,7 @@ class Terminal extends Component
             }
 
             $quote = $catalog->item($product, $unit, $branch, $line['barcode'])->price;
-            $rate = $product->tax_class->defaultRate();
+            $rate = $product->tax_class->rateFor($this->company());
             $error = null;
             $base = '0';
             $money = ['gross' => '0.00', 'discount' => '0.00', 'tax' => '0.00', 'net' => '0.00', 'total' => '0.00'];

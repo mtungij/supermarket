@@ -283,6 +283,7 @@ class OfflineSyncTest extends TestCase
 
     public function test_discount_and_tax_conflicts(): void
     {
+        $this->company->forceFill(['vat_enabled' => true])->save();      // a tax-class change only matters while VAT is on
         $cashier = $this->addMember($this->company, SystemRole::Cashier, [$this->headOffice($this->company)]);
         $sale = $this->offlineSale($this->till, $cashier, [['FAMILY SOAP', 'Piece', '2']], '5000', ['discounts' => ['100']]);
         $this->assertSame('discount_not_permitted', $this->syncSales($cashier, $this->till, $this->secret, [$sale])->json('results.0.reasons.0.code'));

@@ -12,7 +12,7 @@ final class ReportColumn
     public function __construct(
         public readonly string $label,
         public readonly float $width = 1.0,
-        public readonly string $type = 'text',   // text | money | qty | int | percent | date
+        public readonly string $type = 'text',   // text | money | qty | int | percent | date | status
         public readonly bool $wrap = true,       // text wraps onto more lines instead of being cut
         public readonly float $minWidth = 0.0,   // mm: never narrower (e.g. a date must not break mid-number)
     ) {}
@@ -40,6 +40,12 @@ final class ReportColumn
     public static function percent(string $label, float $width = 0.6): self
     {
         return new self($label, $width, 'percent', false);
+    }
+
+    /** A short state word (Profit / Loss ...) coloured by the row's tone. */
+    public static function status(string $label, float $width = 0.9): self
+    {
+        return new self($label, $width, 'status');
     }
 
     public static function date(string $label, float $width = 0.9): self

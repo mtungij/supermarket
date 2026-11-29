@@ -22,12 +22,13 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesInventory;
 use Tests\Concerns\CreatesTenants;
+use Tests\Concerns\WithVat;
 use Tests\TestCase;
 
 /** HARDEX-style purchasing & receiving workflow. */
 class ReceivePurchaseTest extends TestCase
 {
-    use CreatesInventory, CreatesTenants, RefreshDatabase;
+    use CreatesInventory, CreatesTenants, RefreshDatabase, WithVat;
 
     protected bool $seed = true;
 

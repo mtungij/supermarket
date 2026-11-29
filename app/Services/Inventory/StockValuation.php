@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\DB;
  *                     (VAT = round2(gross x rate / (100 + rate)), the checkout formula); else gross sales
  *   expected profit = expected sales - buying value      (projected gross profit)
  *   margin %        = expected profit / expected sales x 100 (1 dp), only when expected sales > 0
+ *   unit sell price = price per base on the sales value's tax basis (VAT removed when prices include it)
+ *   status          = profit | loss | break_even | no_stock | cost_missing | price_missing
  *
  * Unknowns are never shown as zero: with sellable stock, an average cost <= 0
  * is "cost missing" and a price <= 0 (or no sellable unit) is "price missing";
@@ -132,7 +134,7 @@ class StockValuation
                 unavailable: (string) ($bucket->unavailable ?? '0'),
                 averageCost: (string) $p->average_cost,
                 pricePerBase: $price['per_base'],
-                taxRate: $rates[$p->tax_class] ??= (TaxClass::tryFrom((string) $p->tax_class)?->defaultRate() ?? '0'),
+                taxRate: $rates[$p->tax_class] ??= (TaxClass::tryFrom((string) $p->tax_class)?->rateFor($company) ?? '0'),
                 pricesIncludeTax: $inclusive,
             ) + [
                 'shelf_price' => $price['price'],
@@ -180,7 +182,25 @@ class StockValuation
         $margin = ($profit !== null && $sales !== null && Decimal::isPositive($sales))
             ? Decimal::round(Decimal::div(Decimal::mul($profit, '100'), $sales), 1) : null;
 
+        // the selling price on the SAME tax basis as the sales value: shelf prices that
+        // include VAT are shown without it, so quantity x unit price ~= total (to the cent:
+        // the total strips VAT from the line total, exactly like checkout)
+        $unitSell = ! $priceKnown ? null : ($pricesIncludeTax
+            ? Decimal::round(Decimal::div(Decimal::mul($pricePerBase, '100'), Decimal::add('100', $taxRate)), Decimal::COST)
+            : Decimal::round($pricePerBase, Decimal::COST));
+
+        $status = match (true) {
+            ! $hasStock => 'no_stock',                     // nothing to sell: neither profit nor loss
+            ! $costKnown => 'cost_missing',
+            ! $priceKnown => 'price_missing',
+            Decimal::isNegative($profit) => 'loss',
+            Decimal::isZero($profit) => 'break_even',
+            default => 'profit',
+        };
+
         return [
+            'status' => $status,
+            'unit_sell_ex_vat' => $unitSell,
             'on_hand' => Decimal::round($onHand, Decimal::QTY),
             'sellable' => $qty,
             'expired' => Decimal::round($expired, Decimal::QTY),
@@ -387,7 +407,7 @@ class StockValuation
             $agg('product_prices', 'id'), $agg('products', 'updated_at'), $agg('product_units', 'updated_at'),
             DB::table('stock_locations')->where('company_id', $cid)->max('updated_at'),
             DB::table('product_prices')->where('company_id', $cid)->where('effective_from', '<=', now())->max('effective_from'),
-            data_get($company->settings, 'prices_include_tax', true), config('inventory.tax_rates'),
+            data_get($company->settings, 'prices_include_tax', true), config('inventory.tax_rates'), TaxClass::Standard->rateFor($company),
             today()->toDateString(),
         ]));
     }

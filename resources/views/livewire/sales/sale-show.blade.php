@@ -12,7 +12,7 @@
     @include('components.ui.flash')
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <x-ui.stat-card :label="__('Total')" :value="$sale->currency.' '.Decimal::format($sale->total)" :hint="$sale->prices_include_tax ? __('VAT included: :tax', ['tax' => Decimal::format($sale->tax_total)]) : __('VAT: :tax', ['tax' => Decimal::format($sale->tax_total)])" icon="receipt" />
+        <x-ui.stat-card :label="__('Total')" :value="$sale->currency.' '.Decimal::format($sale->total)" :hint="! Decimal::isPositive((string) $sale->tax_total) ? null : ($sale->prices_include_tax ? __('VAT included: :tax', ['tax' => Decimal::format($sale->tax_total)]) : __('VAT: :tax', ['tax' => Decimal::format($sale->tax_total)]))" icon="receipt" />
         <x-ui.stat-card :label="__('Customer')" :value="$sale->customer?->name ?? __('Walk-in')" icon="users" />
         <x-ui.stat-card :label="__('Register')" :value="$sale->device?->name ?? '—'" :hint="__('Sold from :location', ['location' => __($sale->location->name)])" icon="device" />
         @if ($can['cost'])

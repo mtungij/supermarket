@@ -24,25 +24,25 @@
         </p>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @if ($totals === null)
-                @foreach ([__('Total buying value'), __('Expected sales value'), __('Projected gross profit'), __('Products in stock')] as $label)
+                @foreach ([__('Total Buy Value'), __('Total Expected Sales'), __('Total Expected Profit'), __('Products at Loss')] as $label)
                     <div class="card animate-pulse" aria-busy="true">
                         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $label }}</p>
                         <p class="mt-2 text-2xl font-semibold text-slate-300 dark:text-slate-600">{{ __('Calculating…') }}</p>
                     </div>
                 @endforeach
             @else
-                <x-ui.stat-card :label="__('Total buying value')" :value="Decimal::format($totals['buying_value'])" :hint="__('Sellable stock × weighted average cost (:currency)', ['currency' => $currency])" icon="wallet" />
-                <x-ui.stat-card :label="__('Expected sales value')" :value="Decimal::format($totals['sales_value'])" :hint="__('At current selling prices, excl. VAT')" icon="tag" />
+                <x-ui.stat-card :label="__('Total Buy Value')" :value="Decimal::format($totals['buying_value'])" :hint="__('Sellable stock at buying cost (:currency)', ['currency' => $currency])" icon="wallet" />
+                <x-ui.stat-card :label="__('Total Expected Sales')" :value="Decimal::format($totals['sales_value'])" :hint="$inclusive ? __('At current selling prices, excl. VAT') : __('At current selling prices')" icon="tag" />
                 <div class="card" data-projected-profit>
-                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ __('Projected gross profit') }}</p>
+                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ __('Total Expected Profit') }}</p>
                     <p @class(['mt-2 text-2xl font-semibold tabular-nums', 'text-red-600 dark:text-red-400' => Decimal::isNegative($totals['profit'])])>{{ Decimal::format($totals['profit']) }}</p>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {{ $totals['margin'] === null ? __('Margin: —') : __('Margin: :m%', ['m' => Decimal::trim($totals['margin'])]) }}
-                        · {{ __('estimate, not realised or net profit') }}
-                        @if ($totals['negative_margin'] > 0)<span class="block text-red-600 dark:text-red-400">{{ trans_choice(':count product would sell below cost|:count products would sell below cost', $totals['negative_margin']) }}</span>@endif
-                    </p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $totals['margin'] === null ? __('Margin: —') : __('Margin: :m%', ['m' => Decimal::trim($totals['margin'])]) }} · {{ __('before operating expenses') }}</p>
                 </div>
-                <x-ui.stat-card :label="__('Products in stock')" :value="number_format($totals['products_in_stock'])" :hint="__(':n with sellable stock', ['n' => number_format($totals['sellable_products'])])" icon="box" />
+                <div class="card" data-products-at-loss>
+                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ __('Products at Loss') }}</p>
+                    <p @class(['mt-2 text-2xl font-semibold tabular-nums', 'text-red-600 dark:text-red-400' => $totals['negative_margin'] > 0])>{{ number_format($totals['negative_margin']) }}</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $inclusive ? __('Selling price (excl. VAT) is below buying cost') : __('Selling price is below buying cost') }}</p>
+                </div>
             @endif
             <x-ui.stat-card :label="__('Low stock')" :value="number_format($lowStockCount)" :hint="__('Whole branch')" icon="chart" />
             <x-ui.stat-card :label="__('Expiring within :days days', ['days' => $expiryDays])" :value="number_format($expiringCount)" :hint="__('Lots, whole branch · in transit out: :value', ['value' => Decimal::format($inTransitOut)])" icon="shield" />
@@ -77,57 +77,58 @@
         </div>
         <x-ui.table data-stock-table>
             <x-slot:head>
-                <th class="px-4 py-3">{{ __('Product') }}</th><th class="px-4 py-3">{{ __('Category') }}</th>
-                <th class="px-4 py-3 text-right">{{ __('On hand') }}</th><th class="px-4 py-3 text-right">{{ __('Reorder level') }}</th>
-                <th class="px-4 py-3 text-right">{{ __('Avg. cost') }}</th><th class="px-4 py-3 text-right">{{ __('Total buy price') }}</th>
-                <th class="px-4 py-3 text-right">{{ __('Selling price') }}</th><th class="px-4 py-3 text-right">{{ __('Expected sales value') }}</th>
-                <th class="px-4 py-3 text-right">{{ __('Expected profit') }}</th><th class="px-4 py-3 text-right">{{ __('Margin %') }}</th>
+                <th class="px-4 py-3">{{ __('Product') }}</th>
+                <th class="px-4 py-3 text-right">{{ __('Quantity') }}</th>
+                <th class="px-4 py-3 text-right">{{ __('Unit Buy Price') }}</th>
+                <th class="px-4 py-3 text-right">{{ __('Total Buy Price') }}</th>
+                <th class="px-4 py-3 text-right">{{ $inclusive ? __('Unit Sell Price (excl. VAT)') : __('Unit Sell Price') }}</th>
+                <th class="px-4 py-3 text-right">{{ __('Total Sell Price') }}</th>
+                <th class="px-4 py-3 text-right">{{ __('Expected Profit') }}</th>
+                <th class="px-4 py-3">{{ __('Status') }}</th>
             </x-slot:head>
             @forelse ($products as $p)
                 @php($v = $values[$p->id])
                 @php($notSellable = Decimal::add($v['expired'], $v['unavailable'], 4))
-                <tr wire:key="st-{{ $p->id }}" data-product="{{ $p->sku }}">
-                    <td class="px-4 py-3"><a href="{{ route('catalogue.products.show', $p->uuid) }}" class="font-medium text-brand-700 hover:underline dark:text-brand-100">{{ $p->name }}</a><p class="text-xs text-slate-500">{{ $p->sku }}</p></td>
-                    <td class="px-4 py-3">{{ __($p->category->name) }}</td>
+                @php($low = Decimal::cmp((string) $p->on_hand, (string) $p->reorder_level) <= 0 && Decimal::isPositive((string) $p->reorder_level))
+                <tr wire:key="st-{{ $p->id }}" data-product="{{ $p->sku }}" data-status="{{ $v['status'] }}" @class(['bg-red-50/70 dark:bg-red-900/20' => $v['status'] === 'loss'])>
+                    <td class="min-w-48 px-4 py-3"><a href="{{ route('catalogue.products.show', $p->uuid) }}" class="font-medium text-brand-700 hover:underline dark:text-brand-100">{{ $p->name }}</a><p class="text-xs text-slate-500">{{ $p->sku }} · {{ __($p->category->name) }}</p></td>
                     <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums"><div>
-                        <span @class(['font-semibold text-red-600' => Decimal::cmp((string) $p->on_hand, (string) $p->reorder_level) <= 0 && Decimal::isPositive((string) $p->reorder_level)])>{{ Decimal::trim((string) $p->on_hand) }} {{ __($p->baseUnit->name) }}</span>
+                        <span @class(['font-semibold text-red-600' => $low])>{{ Decimal::trim($v['sellable']) }} {{ __($p->baseUnit->name) }}</span>
+                        @if ($low)<span class="block text-xs font-normal text-red-600">{{ __('Reorder level: :q', ['q' => Decimal::trim($p->reorder_level)]) }}</span>@endif
                         @if (! Decimal::isZero($notSellable))
-                            <span class="block text-xs font-normal text-amber-700 dark:text-amber-300" data-not-sellable>{{ __('Sellable: :q', ['q' => Decimal::trim($v['sellable'])]) }}@if (! Decimal::isZero($v['expired'])) · {{ __('expired: :q', ['q' => Decimal::trim($v['expired'])]) }}@endif @if (! Decimal::isZero($v['unavailable'])) · {{ __('quarantine: :q', ['q' => Decimal::trim($v['unavailable'])]) }}@endif</span>
+                            <span class="block text-xs font-normal text-amber-700 dark:text-amber-300" data-not-sellable>{{ __('On hand: :q', ['q' => Decimal::trim((string) $p->on_hand)]) }}@if (! Decimal::isZero($v['expired'])) · {{ __('expired: :q', ['q' => Decimal::trim($v['expired'])]) }}@endif @if (! Decimal::isZero($v['unavailable'])) · {{ __('quarantine: :q', ['q' => Decimal::trim($v['unavailable'])]) }}@endif</span>
                         @endif
                     </div></td>
-                    <td class="px-4 py-3 text-right tabular-nums">{{ Decimal::trim($p->reorder_level) }}</td>
-                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ Decimal::format($v['average_cost']) }}</td>
-                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums" data-buy>@if ($v['buying_value'] === null)<x-ui.badge color="amber">{{ __('No cost') }}</x-ui.badge>@else{{ Decimal::format($v['buying_value']) }}@endif</td>
-                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums" data-price>
-                        @if ($v['price_per_base'] === null)
-                            <x-ui.badge color="amber">{{ __('No price') }}</x-ui.badge>
-                        @else
-                            <div>{{ Decimal::format($v['shelf_price']) }} <span class="text-xs text-slate-500">/ {{ __($v['price_unit'] ?? $p->baseUnit->name) }}</span>
-                            @if ($v['price_factor'] !== '1')<span class="block text-xs text-slate-500">= {{ Decimal::format($v['price_per_base']) }} / {{ __($p->baseUnit->name) }}</span>@endif</div>
+                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums" data-unit-buy>{{ $v['cost_missing'] ? __('N/A') : Decimal::format($v['average_cost']) }}</td>
+                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums" data-buy>{{ $v['buying_value'] === null ? __('N/A') : Decimal::format($v['buying_value']) }}</td>
+                    <td class="px-4 py-3 text-right tabular-nums" data-unit-sell><div>
+                        @if ($v['unit_sell_ex_vat'] === null){{ __('N/A') }}@else<span class="whitespace-nowrap">{{ Decimal::format($v['unit_sell_ex_vat']) }}</span>
+                            @if ($inclusive && $v['unit_sell_ex_vat'] !== null)<span class="block min-w-28 text-xs text-slate-500">{{ __('Shelf price :price incl. VAT', ['price' => Decimal::format($v['price_per_base'])]) }}</span>@endif
                         @endif
-                    </td>
-                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums" data-sales>{{ $v['sales_value'] === null ? '—' : Decimal::format($v['sales_value']) }}</td>
-                    <td @class(['whitespace-nowrap px-4 py-3 text-right tabular-nums', 'font-semibold text-red-600 dark:text-red-400' => $v['profit'] !== null && Decimal::isNegative($v['profit'])]) data-profit>@if ($v['profit'] === null)<x-ui.badge>{{ __('Unknown') }}</x-ui.badge>@else{{ Decimal::format($v['profit']) }}@endif</td>
-                    <td @class(['whitespace-nowrap px-4 py-3 text-right tabular-nums', 'font-semibold text-red-600 dark:text-red-400' => $v['margin'] !== null && Decimal::isNegative($v['margin'])]) data-margin>{{ $v['margin'] === null ? '—' : Decimal::trim($v['margin']).'%' }}</td>
+                    </div></td>
+                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums" data-sales>{{ $v['sales_value'] === null ? __('N/A') : Decimal::format($v['sales_value']) }}</td>
+                    <td @class(['whitespace-nowrap px-4 py-3 text-right tabular-nums', 'font-semibold text-red-600 dark:text-red-400' => $v['status'] === 'loss']) data-profit>{{ $v['profit'] === null ? __('N/A') : Decimal::format($v['profit']) }}</td>
+                    <td class="px-4 py-3" data-status-label>@include('livewire.inventory.partials.profit-status', ['status' => $v['status']])</td>
                 </tr>
             @empty
-                <x-ui.empty-row colspan="10">{{ __('No products match.') }}</x-ui.empty-row>
+                <x-ui.empty-row colspan="8">{{ __('No products match.') }}</x-ui.empty-row>
             @endforelse
             @if ($products->total() > 0 && $totals === null)
-                <tr class="bg-slate-50 dark:bg-slate-800"><td colspan="10" class="px-4 py-3 text-center text-sm text-slate-500">{{ __('Calculating totals for every matching product…') }}</td></tr>
+                <tr class="bg-slate-50 dark:bg-slate-800"><td colspan="8" class="px-4 py-3 text-center text-sm text-slate-500">{{ __('Calculating totals for every matching product…') }}</td></tr>
             @elseif ($products->total() > 0)
+                @php($totalStatus = Decimal::isNegative($totals['profit']) ? 'loss' : (Decimal::isPositive($totals['profit']) ? 'profit' : 'break_even'))
                 <tr class="bg-slate-50 font-semibold dark:bg-slate-800" data-grand-total>
                     <td class="px-4 py-3">{{ __('Totals') }}<p class="text-xs font-normal text-slate-500">{{ __('All :n matching products (all pages)', ['n' => number_format($totals['products'])]) }}</p></td>
-                    <td class="px-4 py-3" data-stack-hide></td><td class="px-4 py-3" data-stack-hide></td><td class="px-4 py-3" data-stack-hide></td><td class="px-4 py-3" data-stack-hide></td>
+                    <td class="px-4 py-3" data-stack-hide></td><td class="px-4 py-3" data-stack-hide></td>
                     <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ Decimal::format($totals['buying_value']) }}</td>
                     <td class="px-4 py-3" data-stack-hide></td>
                     <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ Decimal::format($totals['sales_value']) }}</td>
                     <td @class(['whitespace-nowrap px-4 py-3 text-right tabular-nums', 'text-red-600 dark:text-red-400' => Decimal::isNegative($totals['profit'])])>{{ Decimal::format($totals['profit']) }}</td>
-                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ $totals['margin'] === null ? '—' : Decimal::trim($totals['margin']).'%' }}</td>
+                    <td class="px-4 py-3">@include('livewire.inventory.partials.profit-status', ['status' => $totalStatus])</td>
                 </tr>
             @endif
         </x-ui.table>
-        <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Projected gross profit = expected sales value (sellable stock × current selling price, excl. VAT) − total buy price (sellable stock × weighted average cost). It is an estimate, not realised or net profit. Expired and quarantined stock is left out.') }}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Expected profit is calculated using current selling prices before operating expenses.') }}@if ($inclusive) {{ __('Selling prices include VAT; the sell prices and totals above are shown without VAT.') }}@endif</p>
         <div>{{ $products->links() }}</div>
     @elseif ($tab === 'low')
         <x-ui.table>

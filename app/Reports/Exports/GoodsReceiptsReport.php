@@ -62,7 +62,7 @@ class GoodsReceiptsReport extends BaseReport
             summary: [
                 [__('Goods receipts'), number_format((int) $all->n)],
                 [__('Posted'), number_format((int) $posted->n)],
-                [__('Posted value (incl. VAT)'), $this->money($posted->total)],
+                [__('Posted value'), $this->money($posted->total)],
             ],
             sections: [new ReportSection(null, [
                 ReportColumn::text(__('GRN number'), 1.2), ReportColumn::text(__('Supplier invoice'), 1.15), ReportColumn::text(__('Supplier'), 1.8),

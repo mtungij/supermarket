@@ -29,6 +29,7 @@ class Company extends Model
         return [
             'status' => CompanyStatus::class,
             'settings' => 'array',
+            'vat_enabled' => 'boolean',
             'owner_user_id' => 'integer',
         ];
     }

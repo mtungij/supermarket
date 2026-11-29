@@ -31,7 +31,7 @@
 
     {{-- Summary cards --}}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-live="polite">
-        <x-ui.stat-card :label="__('Total sales')" :value="$currency.' '.Decimal::format($summary['gross_sales'])" :hint="__('VAT included: :tax', ['tax' => Decimal::format($summary['vat'])])" icon="receipt" />
+        <x-ui.stat-card :label="__('Total sales')" :value="$currency.' '.Decimal::format($summary['gross_sales'])" :hint="Decimal::isPositive((string) $summary['vat']) ? __('VAT included: :tax', ['tax' => Decimal::format($summary['vat'])]) : null" icon="receipt" />
         <x-ui.stat-card :label="__('Completed transactions')" :value="$summary['transactions']" icon="chart" />
         <x-ui.stat-card :label="__('Items sold')" :value="collect($summary['items_by_unit'])->map(fn ($u) => $u['qty'].' '.__($u['unit']))->join(' · ') ?: '0'" icon="box" />
         <x-ui.stat-card :label="__('Net sales')" :value="Decimal::format($summary['net_sales'])" :hint="__('After refunds of :r', ['r' => Decimal::format($summary['refunds'])])" icon="wallet" />

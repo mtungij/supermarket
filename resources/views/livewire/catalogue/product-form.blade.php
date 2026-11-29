@@ -1,4 +1,5 @@
 @use('App\Support\Decimal')
+@use('App\Support\Vat')
 <div>
     <x-ui.page-header :title="$editing ? __('Edit product') : __('Add product')"
                       :description="$editing ? $product->name : __('Name, category, unit and selling price are enough. The product can be found in the POS as soon as it is saved.')" />
@@ -124,9 +125,11 @@
                     </div>
                 </x-ui.field>
 
-                <x-ui.field :label="__('Tax type')" for="tax" error="taxClass">
-                    <select id="tax" wire:model="taxClass" class="form-input">@foreach ($taxClasses as $t) <option value="{{ $t->value }}">{{ __($t->label()) }}</option> @endforeach</select>
-                </x-ui.field>
+                @if (Vat::enabled())
+                    <x-ui.field :label="__('Tax type')" for="tax" error="taxClass">
+                        <select id="tax" wire:model="taxClass" class="form-input">@foreach ($taxClasses as $t) <option value="{{ $t->value }}">{{ __($t->label()) }}</option> @endforeach</select>
+                    </x-ui.field>
+                @endif
             </div>
         </section>
 

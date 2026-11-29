@@ -1,4 +1,5 @@
 @use('App\Support\Decimal')
+@php($hasTax = Decimal::isPositive((string) $order->tax_total))
 <div class="space-y-6">
     <x-ui.page-header :title="$order->reference" :description="$order->supplier->name.' · '.$order->branch->name">
         <x-slot:actions>
@@ -21,7 +22,7 @@
     </div>
 
     <x-ui.table>
-        <x-slot:head><th class="px-4 py-3">{{ __('Product') }}</th><th class="px-4 py-3">{{ __('Ordered') }}</th><th class="px-4 py-3">{{ __('Received') }}</th><th class="px-4 py-3 text-right">{{ __('Unit cost') }}</th><th class="px-4 py-3 text-right">{{ __('Discount') }}</th><th class="px-4 py-3 text-right">{{ __('Tax') }}</th><th class="px-4 py-3 text-right">{{ __('Line total') }}</th></x-slot:head>
+        <x-slot:head><th class="px-4 py-3">{{ __('Product') }}</th><th class="px-4 py-3">{{ __('Ordered') }}</th><th class="px-4 py-3">{{ __('Received') }}</th><th class="px-4 py-3 text-right">{{ __('Unit cost') }}</th><th class="px-4 py-3 text-right">{{ __('Discount') }}</th>@if ($hasTax)<th class="px-4 py-3 text-right">{{ __('Tax') }}</th>@endif<th class="px-4 py-3 text-right">{{ __('Line total') }}</th></x-slot:head>
         @foreach ($order->lines as $line)
             <tr>
                 <td class="px-4 py-3 font-medium">{{ $line->product->name }}</td>
@@ -29,11 +30,11 @@
                 <td class="px-4 py-3">{{ Decimal::trim($line->received_quantity_base) }} {{ __($line->product->baseUnit->name) }}</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ Decimal::format($line->unit_cost) }}</td>
                 <td class="px-4 py-3 text-right tabular-nums">{{ Decimal::format($line->discount_amount) }}</td>
-                <td class="px-4 py-3 text-right tabular-nums">{{ Decimal::format($line->tax_amount) }} <span class="text-xs text-slate-500">({{ Decimal::trim($line->tax_rate) }}%)</span></td>
+                @if ($hasTax)<td class="px-4 py-3 text-right tabular-nums">{{ Decimal::format($line->tax_amount) }} <span class="text-xs text-slate-500">({{ Decimal::trim($line->tax_rate) }}%)</span></td>@endif
                 <td class="px-4 py-3 text-right tabular-nums">{{ Decimal::format($line->line_total) }}</td>
             </tr>
         @endforeach
-        <tr class="bg-slate-50 font-medium dark:bg-slate-800"><td colspan="4" class="px-4 py-3 text-right">{{ __('Subtotal') }} {{ Decimal::format($order->subtotal) }} · {{ __('Discount') }} {{ Decimal::format($order->discount_total) }} · {{ __('Tax') }} {{ Decimal::format($order->tax_total) }}</td><td colspan="3" class="px-4 py-3 text-right">{{ __('Total') }} {{ $order->currency }} {{ Decimal::format($order->total) }}</td></tr>
+        <tr class="bg-slate-50 font-medium dark:bg-slate-800"><td colspan="4" class="px-4 py-3 text-right">{{ __('Subtotal') }} {{ Decimal::format($order->subtotal) }} · {{ __('Discount') }} {{ Decimal::format($order->discount_total) }}@if ($hasTax) · {{ __('Tax') }} {{ Decimal::format($order->tax_total) }}@endif</td><td colspan="{{ $hasTax ? 3 : 2 }}" class="px-4 py-3 text-right">{{ __('Total') }} {{ $order->currency }} {{ Decimal::format($order->total) }}</td></tr>
     </x-ui.table>
 
     @if ($proposals->isNotEmpty())

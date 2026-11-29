@@ -108,7 +108,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="font-semibold">{{ __('Additional costs (optional)') }}</h3>
-                <p class="text-sm text-slate-500">{{ __('Excluding VAT. Added to inventory cost, split by received quantity. Not added to the supplier balance.') }}</p>
+                <p class="text-sm text-slate-500">{{ \App\Support\Vat::enabled() ? __('Excluding VAT. Added to inventory cost, split by received quantity. Not added to the supplier balance.') : __('Added to inventory cost, split by received quantity. Not added to the supplier balance.') }}</p>
             </div>
             <button type="button" wire:click="addCost" class="btn btn-secondary"><x-icon name="plus" /> {{ __('Add cost') }}</button>
         </div>

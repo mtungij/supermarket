@@ -10,6 +10,7 @@ use App\Reports\ReportDocument;
 use App\Reports\ReportSection;
 use App\Services\Inventory\StockValuation;
 use App\Support\Decimal;
+use App\Support\Vat;
 
 /**
  * Stock & profit report for the branch in the branch selector: buying value,
@@ -69,40 +70,51 @@ class StockOnHandReport extends BaseReport
         $t = $this->valuation->totals($company, $branch, $filters);
         $stockLabels = ['in' => __('In stock'), 'low' => __('At or below reorder level'), 'out' => __('Out of stock')];
 
-        // Main table: the SELLABLE quantity, so Quantity x Unit cost = Buying value on every line.
+        // Main table: the SELLABLE quantity, so Quantity x Unit price = Total on every line.
         // Expired / quarantined stock is listed separately (never in expected sales or profit).
         $unavailable = [];
-        $rows = (function () use ($company, $branch, $filters, $details, &$unavailable) {
+        $na = __('N/A');
+        $rows = (function () use ($company, $branch, $filters, $details, &$unavailable, $na) {
             foreach ($this->valuation->each($company, $branch, $filters) as ['product' => $p, 'valuation' => $v]) {
                 if (! Decimal::isZero($v['expired']) || ! Decimal::isZero($v['unavailable'])) {
                     $unavailable[] = [$p->name, $this->qty($v['expired'], $p->base_unit), $this->qty($v['unavailable'], $p->base_unit),
                         $this->money(Decimal::round(Decimal::mul(Decimal::add($v['expired'], $v['unavailable']), $v['average_cost']), Decimal::MONEY))];
                 }
-                yield [
+                $row = [
                     $p->name,
                     ...($details ? [$p->sku, $p->category ? __($p->category) : ''] : []),
                     $this->qty($v['sellable'], $p->base_unit),
-                    $v['cost_missing'] ? __('No cost') : $this->money($v['average_cost']),
-                    $v['buying_value'] === null ? '—' : $this->money($v['buying_value']),
-                    $v['price_per_base'] === null ? __('No price') : $this->money($v['price_per_base']),
-                    $v['sales_value'] === null ? '—' : $this->money($v['sales_value']),
-                    $v['profit'] === null ? '—' : $this->money($v['profit']),
+                    $v['cost_missing'] ? $na : $this->money($v['average_cost']),
+                    $v['buying_value'] === null ? $na : $this->money($v['buying_value']),
+                    $v['unit_sell_ex_vat'] === null ? $na : $this->money($v['unit_sell_ex_vat']),
+                    $v['sales_value'] === null ? $na : $this->money($v['sales_value']),
+                    $v['profit'] === null ? $na : $this->money($v['profit']),
+                    self::statusLabel($v['status']),
                 ];
+                if (in_array($v['status'], ['loss', 'profit'], true)) {
+                    $row['_tone'] = $v['status'];
+                }
+                yield $row;
             }
         })();
 
+        // only while VAT is on do shelf prices contain VAT that the report must take out
+        $inclusive = Vat::enabled($company) && (bool) data_get($company->settings, 'prices_include_tax', true);
         $columns = [
-            ReportColumn::text(__('Product'), $details ? 2.6 : 2.9),
-            ...($details ? [ReportColumn::text(__('SKU'), 1.45), ReportColumn::text(__('Category'), 1.2)] : []),
-            ReportColumn::qty(__('Quantity'), 1.25),
-            ReportColumn::money(__('Unit cost'), 1.05),
-            ReportColumn::money(__('Buying value'), 1.25),
-            ReportColumn::money(__('Selling price'), 1.05),
-            ReportColumn::money(__('Expected sales'), 1.25),
-            ReportColumn::money(__('Expected profit'), 1.2),
+            ReportColumn::text(__('Product'), $details ? 2.4 : 2.9),
+            ...($details ? [ReportColumn::text(__('SKU'), 1.35), ReportColumn::text(__('Category'), 1.15)] : []),
+            ReportColumn::qty(__('Quantity'), 1.1),
+            ReportColumn::money(__('Unit Buy Price'), 1.05),
+            ReportColumn::money(__('Total Buy Price'), 1.25),
+            ReportColumn::money($inclusive ? __('Unit Sell Price (excl. VAT)') : __('Unit Sell Price'), 1.15),
+            ReportColumn::money(__('Total Sell Price'), 1.25),
+            ReportColumn::money(__('Expected Profit'), 1.2),
+            ReportColumn::status(__('Status'), 1.0),
         ];
+        $totalStatus = Decimal::isNegative($t['profit']) ? 'loss' : (Decimal::isPositive($t['profit']) ? 'profit' : 'break_even');
         $total = [__('Total (:n products)', ['n' => number_format($t['products'])]), ...($details ? ['', ''] : []),
-            '', '', $this->money($t['buying_value']), '', $this->money($t['sales_value']), $this->money($t['profit'])];
+            '', '', $this->money($t['buying_value']), '', $this->money($t['sales_value']), $this->money($t['profit']), self::statusLabel($totalStatus),
+            '_tone' => $totalStatus === 'break_even' ? null : $totalStatus];
 
         $sections = [new ReportSection(null, $columns, $rows, [$total], __('No products match these filters.'))];
         if ($t['not_sellable_products'] > 0) {
@@ -118,6 +130,9 @@ class StockOnHandReport extends BaseReport
         }
 
         $notes = [__('Expected profit is calculated using current selling prices before operating expenses.')];
+        if ($inclusive) {
+            $notes[] = __('Selling prices include VAT; the sell prices and totals above are shown without VAT.');
+        }
         if ($t['missing_cost'] > 0 || $t['missing_price'] > 0) {
             $notes[] = trans_choice(':count product with stock has no cost or selling price yet and is not included in the totals.|:count products with stock have no cost or selling price yet and are not included in the totals.',
                 $t['missing_cost'] + $t['missing_price']);
@@ -133,15 +148,28 @@ class StockOnHandReport extends BaseReport
                 __('Stock') => $stockLabels[$filters['stock']] ?? null,
             ]),
             summary: [
-                [__('Total buying value'), $this->money($t['buying_value'])],
-                [__('Expected sales value'), $this->money($t['sales_value'])],
-                [__('Expected profit'), $this->money($t['profit'])],
-                [__('Profit margin'), $this->percent($t['margin'])],
+                [__('Total Buy Value'), $this->money($t['buying_value'])],
+                [__('Total Expected Sales'), $this->money($t['sales_value'])],
+                [__('Total Expected Profit'), $this->money($t['profit'])],
+                [__('Products at Loss'), number_format($t['negative_margin'])],
             ],
             sections: $sections,
             notes: $notes,
-            orientation: $details ? 'L' : 'P',
+            orientation: 'L',                                   // eight money-heavy columns: landscape keeps them readable
             filename: 'stock-and-profit',
         );
+    }
+
+    /** Profit / Loss / Break-even (or why there is none) for one product or the total. */
+    public static function statusLabel(string $status): string
+    {
+        return match ($status) {
+            'profit' => __('Profit'),
+            'loss' => __('Loss'),
+            'break_even' => __('Break-even'),
+            'cost_missing' => __('Cost missing'),
+            'price_missing' => __('Price missing'),
+            default => '—',
+        };
     }
 }

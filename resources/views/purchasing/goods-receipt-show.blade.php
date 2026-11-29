@@ -7,7 +7,7 @@
         <x-ui.stat-card :label="__('Received date')" :value="$receipt->received_date->format('d/m/Y')" icon="truck" />
         <x-ui.stat-card :label="__('Supplier invoice no.')" :value="$receipt->supplier_invoice_number ?? $receipt->supplier_reference ?? '—'" :hint="$receipt->delivery_note_number ? __('Delivery note: :n', ['n' => $receipt->delivery_note_number]) : null" icon="receipt" />
         <x-ui.stat-card :label="__('Posted by')" :value="$receipt->poster?->name ?? '—'" :hint="$receipt->posted_at?->timezone($receipt->branch->company->timezone)->format('d/m/Y H:i')" icon="users" />
-        <x-ui.stat-card :label="__('Owed to supplier (incl. tax)')" :value="Decimal::format($receipt->total)" icon="wallet" />
+        <x-ui.stat-card :label="(\App\Support\Decimal::isPositive((string) $receipt->lines()->sum('tax_amount')) ? __('Owed to supplier (incl. tax)') : __('Owed to supplier'))" :value="Decimal::format($receipt->total)" icon="wallet" />
     </div>
     @if (Decimal::isPositive((string) $receipt->landed_cost_total))
         <div class="mb-6 grid gap-4 md:grid-cols-3">

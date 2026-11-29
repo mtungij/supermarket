@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Reports\Exports\StockOnHandReport;
 use App\Services\Inventory\InventoryQueries;
 use App\Services\Inventory\StockValuation;
+use App\Support\Vat;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -81,6 +82,7 @@ class StockIndex extends Component
             'categories' => Category::query()->orderBy('name')->get(['uuid', 'name']),
             'expiryDays' => (int) config('inventory.expiry_alert_days'),
             'currency' => $company->currency,
+            'inclusive' => Vat::enabled($company) && (bool) data_get($company->settings, 'prices_include_tax', true),
             'pdf' => array_filter($input, fn ($v) => $v !== ''),
         ]);
     }

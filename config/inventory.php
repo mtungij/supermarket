@@ -12,7 +12,9 @@
 
 return [
 
-    // Percent rates per tax class (Tanzania VAT standard rate: 18%).
+    // Percent rates per tax class for companies with VAT enabled (Tanzania VAT
+    // standard rate: 18%). Whether a company charges VAT is its own setting
+    // (companies.vat_enabled, Company settings); see docs/vat-removal.md.
     'tax_rates' => [
         'standard' => env('INVENTORY_VAT_RATE', '18.00'),
     ],

@@ -26,11 +26,12 @@ use Livewire\Livewire;
 use Tests\Concerns\CreatesInventory;
 use Tests\Concerns\CreatesPos;
 use Tests\Concerns\CreatesTenants;
+use Tests\Concerns\WithVat;
 use Tests\TestCase;
 
 class OfflineFoundationTest extends TestCase
 {
-    use CreatesInventory, CreatesPos, CreatesTenants, RefreshDatabase;
+    use CreatesInventory, CreatesPos, CreatesTenants, RefreshDatabase, WithVat;
 
     protected bool $seed = true;
 

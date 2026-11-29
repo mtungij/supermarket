@@ -33,6 +33,7 @@ class Navigation
                 ['label' => 'Staff', 'route' => 'company.staff.index', 'icon' => 'users', 'can' => P::StaffView],
                 ['label' => 'POS devices', 'route' => 'company.pos-devices.index', 'icon' => 'device', 'can' => P::PosDevicesView],
                 ['label' => 'Subscription', 'route' => 'company.subscription', 'icon' => 'credit-card', 'can' => P::SubscriptionView],
+                ['label' => 'Company settings', 'route' => 'settings.company', 'icon' => 'shield', 'can' => P::SettingsManage],
             ]],
             ...self::modules(),
         ]);

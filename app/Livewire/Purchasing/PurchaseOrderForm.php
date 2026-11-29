@@ -18,6 +18,7 @@ use App\Services\Catalogue\PriceService;
 use App\Services\Purchasing\PurchaseOrderService;
 use App\Support\Decimal;
 use App\Support\Tenancy\TenantContext;
+use App\Support\Vat;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
@@ -90,7 +91,7 @@ class PurchaseOrderForm extends Component
             'product_unit_id' => $unit->id,
             'unit_cost' => (string) $prefill->buyingCost($product, $unit, $branch)[0],
             'discount_amount' => '0',
-            'tax_rate' => Decimal::trim($product->tax_class->defaultRate()),
+            'tax_rate' => Decimal::trim($product->tax_class->rateFor($this->company())),
             'proposed_selling_price' => (string) $prefill->sellingPrice($product, $unit, $branch),
         ];
     }
@@ -279,6 +280,8 @@ class PurchaseOrderForm extends Component
     public function render(): View
     {
         return view('livewire.purchasing.purchase-order-form', [
+            // tax inputs only when VAT is on, or when this (older) order already carries a tax rate
+            'showTax' => Vat::enabled($this->company()) || collect($this->lines)->contains(fn ($l) => Decimal::isValid((string) ($l['tax_rate'] ?? '')) && Decimal::isPositive((string) $l['tax_rate'])),
             'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['uuid', 'name']),
             'branches' => $this->accessibleBranches(),
             'products' => Product::query()->whereIn('id', array_column($this->lines, 'product_id'))->with(['baseUnit:id,name', 'barcodes' => fn ($b) => $b->orderByDesc('is_primary')])->get()->keyBy('id'),

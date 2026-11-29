@@ -55,6 +55,7 @@ class OfflineCatalogue
         $parts = [
             json_encode($company->settings), $company->currency, $company->name, $branch->name, $branch->address, $branch->phone,
             $device->receipt_paper_width, $device->stock_location_id,
+            TaxClass::Standard->rateFor($company), $company->vat_enabled,   // VAT switched on/off: tills re-download their rates
             $agg('products'), $agg('product_units'), $agg('product_barcodes'), $agg('units'),
             DB::table('product_prices')->where('company_id', $cid)->where('effective_from', '<=', now())->selectRaw('count(*) c, max(id) m')->first(),
             PaymentMethod::forCompany($company)->where('is_active', true)->where('type', PaymentMethodType::Cash->value)->orderBy('id')->get(['id', 'name', 'code'])->toArray(),
@@ -168,7 +169,7 @@ class OfflineCatalogue
                 'id' => (int) $p->id, 'uuid' => $p->uuid, 'name' => $p->name, 'sku' => $p->sku,
                 'base_unit' => $p->base_unit, 'base_product_unit_id' => $base ? (int) $base->id : null,
                 'whole' => ProductType::from($p->product_type)->requiresWholeBaseQuantities(),
-                'tax_class' => $tax->value, 'tax_rate' => $tax->defaultRate(),
+                'tax_class' => $tax->value, 'tax_rate' => $tax->rateFor($company),
                 'available' => Decimal::trim($available[$p->id] ?? '0'),
                 'units' => $rows,
             ];

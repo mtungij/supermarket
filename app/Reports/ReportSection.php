@@ -10,7 +10,7 @@ final class ReportSection
 {
     /**
      * @param  list<ReportColumn>  $columns
-     * @param  iterable<list<string|null>>  $rows
+     * @param  iterable<list<string|null>>  $rows  a row may carry '_tone' => 'loss' | 'profit' (highlight + status colour)
      * @param  list<list<string|null>>  $totals
      * @param  list<string>  $notes  printed under the table
      */

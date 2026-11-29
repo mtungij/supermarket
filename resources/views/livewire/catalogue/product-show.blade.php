@@ -1,4 +1,5 @@
 @use('App\Support\Decimal')
+@use('App\Support\Vat')
 <div class="space-y-6">
     <x-ui.page-header :title="$product->name" :description="$product->sku.' · '.$product->category->name.($product->brand ? ' · '.$product->brand->name : '')">
         <x-slot:actions>
@@ -19,7 +20,7 @@
             <dl class="grid flex-1 grid-cols-2 gap-3 text-sm md:grid-cols-3">
                 <div><dt class="text-slate-500">{{ __('Type') }}</dt><dd>{{ __($product->product_type->label()) }}</dd></div>
                 <div><dt class="text-slate-500">{{ __('Base unit') }}</dt><dd>{{ __($product->baseUnit->name) }}</dd></div>
-                <div><dt class="text-slate-500">{{ __('Tax') }}</dt><dd>{{ __($product->tax_class->label()) }}</dd></div>
+                @if (Vat::enabled())<div><dt class="text-slate-500">{{ __('Tax') }}</dt><dd>{{ __($product->tax_class->label()) }}</dd></div>@endif
                 <div><dt class="text-slate-500">{{ __('Reorder level') }}</dt><dd>{{ Decimal::trim($product->reorder_level) }}</dd></div>
                 <div><dt class="text-slate-500">{{ __('Minimum stock') }}</dt><dd>{{ Decimal::trim($product->min_stock_level) }}</dd></div>
                 <div><dt class="text-slate-500">{{ __('Tracking') }}</dt><dd>{{ collect([$product->track_batches ? __('Batches') : null, $product->track_expiry ? __('Expiry') : null])->filter()->join(', ') ?: '—' }}</dd></div>
@@ -27,17 +28,17 @@
             </dl>
         </div>
         <div class="card text-sm">
-            <p class="mb-3 font-semibold">{{ __('Cost & margin') }} @if ($branch)<span class="font-normal text-slate-500">· {{ $branch->name }}</span>@endif</p>
+            <p class="mb-3 font-semibold">{{ __('Prices & profit') }} @if ($branch)<span class="font-normal text-slate-500">· {{ $branch->name }}</span>@endif</p>
             <dl class="space-y-2">
-                <div class="flex justify-between"><dt class="text-slate-500">{{ __('Latest purchase cost') }}</dt><dd class="tabular-nums">{{ Decimal::isPositive((string) $product->purchase_cost) ? Decimal::format($product->purchase_cost, 2) : '—' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-slate-500">{{ __('Buying Price') }}</dt><dd class="tabular-nums">{{ Decimal::isPositive((string) $product->purchase_cost) ? Decimal::format($product->purchase_cost, 2) : '—' }}</dd></div>
                 @if ($product->reference_buying_price !== null)
                     <div class="flex justify-between"><dt class="text-slate-500">{{ __('Reference buying price') }}</dt><dd class="tabular-nums">{{ Decimal::format($product->reference_buying_price, 2) }}</dd></div>
                 @endif
-                <div class="flex justify-between"><dt class="text-slate-500">{{ __('Weighted-average cost') }}</dt><dd class="tabular-nums">{{ Decimal::isPositive($averageCost) ? Decimal::format($averageCost, 2) : '—' }}</dd></div>
-                <div class="flex justify-between"><dt class="text-slate-500">{{ __('Selling price') }}</dt><dd class="tabular-nums">{{ Decimal::format($basePrice) }}</dd></div>
-                <div class="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700"><dt class="text-slate-500">{{ __('Gross profit estimate') }}</dt><dd class="font-semibold tabular-nums">{{ $margin !== null ? Decimal::format($margin) : '—' }}@if ($marginPercent !== null) ({{ $marginPercent }}%)@endif</dd></div>
+                <div class="flex justify-between"><dt class="text-slate-500">{{ __('Average Buying Cost') }}</dt><dd class="tabular-nums">{{ Decimal::isPositive($averageCost) ? Decimal::format($averageCost, 2) : '—' }}</dd></div>
+                <div class="flex justify-between"><dt class="text-slate-500">{{ __('Selling Price') }}</dt><dd class="tabular-nums">{{ Decimal::format($basePrice) }}</dd></div>
+                <div class="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-700"><dt class="text-slate-500">{{ __('Expected Profit') }}</dt><dd class="font-semibold tabular-nums">{{ $margin !== null ? Decimal::format($margin) : '—' }}@if ($marginPercent !== null) ({{ $marginPercent }}%)@endif</dd></div>
             </dl>
-            <p class="mt-2 text-xs text-slate-400">{{ __('Per base unit, excluding tax. Uses weighted-average cost when stock exists.') }}</p>
+            <p class="mt-2 text-xs text-slate-400">{{ Vat::enabled() ? __('Per base unit, excluding tax. Uses weighted-average cost when stock exists.') : __('Per :unit. Uses the average buying cost when stock exists.', ['unit' => __($product->baseUnit->name)]) }}</p>
             @if ($margin === null)<p class="mt-1 text-xs text-slate-400">{{ __('No actual cost yet: profit is shown after the first goods receipt. The reference buying price is never used as cost.') }}</p>@endif
         </div>
     </div>

@@ -159,7 +159,7 @@ class CheckoutService
                         $this->authorizer->permission($cashier, 'sales.discount');
                     }
 
-                    $rate = $charged !== null ? Decimal::normalize($charged['tax_rate'], 2) : $product->tax_class->defaultRate();
+                    $rate = $charged !== null ? Decimal::normalize($charged['tax_rate'], 2) : $product->tax_class->rateFor($company);
                     $priced[] = [
                         'item' => $item,
                         'quantity' => Decimal::normalize($quantity, Decimal::QTY),

@@ -23,6 +23,7 @@ use Livewire\Livewire;
 use Tests\Concerns\CreatesInventory;
 use Tests\Concerns\CreatesPos;
 use Tests\Concerns\CreatesTenants;
+use Tests\Concerns\WithVat;
 use Tests\TestCase;
 
 /**
@@ -32,7 +33,7 @@ use Tests\TestCase;
  */
 class StockValuationTest extends TestCase
 {
-    use CreatesInventory, CreatesPos, CreatesTenants, RefreshDatabase;
+    use CreatesInventory, CreatesPos, CreatesTenants, RefreshDatabase, WithVat;
 
     protected bool $seed = true;
 
@@ -287,11 +288,11 @@ class StockValuationTest extends TestCase
             ->assertSee('Family Soap')
             ->call('loadValuation')
             ->assertDontSee('wire:init="loadValuation"', false)
-            ->assertSeeInOrder(['Total buying value', '21,000.00', 'Expected sales value', '15,000.00', 'Projected gross profit', '-5,000.00'])
-            ->assertSee('estimate, not realised or net profit')
-            ->assertSeeInOrder(['Total buy price', 'Selling price', 'Expected sales value', 'Expected profit', 'Margin %'])
-            ->assertSee('-33.3%')
-            ->assertSee('No price')
+            ->assertSeeInOrder(['Total Buy Value', '21,000.00', 'Total Expected Sales', '15,000.00', 'Total Expected Profit', '-5,000.00', 'Products at Loss', '1'])
+            ->assertSee('before operating expenses')
+            ->assertSeeInOrder(['Product', 'Quantity', 'Unit Buy Price', 'Total Buy Price', 'Unit Sell Price', 'Total Sell Price', 'Expected Profit', 'Status'])
+            ->assertSee('data-status="loss"', false)->assertSee('Loss')
+            ->assertSee('data-status="price_missing"', false)->assertSee('Price missing')->assertSee('N/A')
             ->assertSee('All 2 matching products (all pages)')
             ->assertSee('have no selling price')
             ->assertSee('data-stack', false)                              // stacked cards on phones

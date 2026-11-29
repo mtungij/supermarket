@@ -67,22 +67,24 @@ class SalesSummaryReport extends BaseReport
             ? [...$summary, [__('Gross profit'), $this->money($s['gross_profit'])], [__('Profit margin'), $this->percent($margin)]]
             : [...$summary, [__('Transactions'), number_format($s['transactions'])], [__('Returns & refunds'), $this->money($s['refunds'])]];
 
+        // VAT lines only when this period's sales actually carried VAT (older, VAT-era sales keep theirs)
+        $hasVat = Decimal::isPositive($s['tax']);
         $key = [
             [__('Transactions'), number_format($s['transactions'])],
             [__('Items sold'), $s['items_sold']],
             [__('Returns & refunds'), $this->money($s['refunds']).'  ('.number_format($s['returns']).')'],
             [__('Discounts'), $this->money($s['discounts'])],
-            [__('VAT'), $this->money($s['tax'])],
+            ...($hasVat ? [[__('VAT'), $this->money($s['tax'])]] : []),
         ];
         if ($financial) {
-            $key[] = [__('Net revenue (excl. VAT)'), $this->money($s['net_revenue_ex_tax'])];
+            $key[] = [$hasVat ? __('Net revenue (excl. VAT)') : __('Net revenue'), $this->money($s['net_revenue_ex_tax'])];
             $key[] = [__('Cost of goods sold'), $this->money($s['cogs'])];
             $key[] = [__('Gross profit'), $this->money($s['gross_profit'])];
         }
         $sections = [
             new ReportSection(__('Summary'), [ReportColumn::text(__('Item'), 2), ReportColumn::money(__('Amount'), 1)], $key),
-            $this->products($cid, $ids, $from, $to, $financial),
-            $this->categories($r['by_category'], $financial),
+            $this->products($cid, $ids, $from, $to, $financial, $hasVat),
+            $this->categories($r['by_category'], $financial, $hasVat),
         ];
 
         $simple = fn (string $title, string $key, string $countLabel, string $countField) => new ReportSection(
@@ -113,16 +115,16 @@ class SalesSummaryReport extends BaseReport
         );
     }
 
-    private function products(int $cid, array $ids, $from, $to, bool $financial): ReportSection
+    private function products(int $cid, array $ids, $from, $to, bool $financial, bool $hasVat): ReportSection
     {
         $query = $this->report->byProduct($cid, $ids, $from, $to)->toBase();
         $totals = DB::query()->fromSub($query, 'x')->selectRaw('coalesce(sum(qty),0) qty, coalesce(sum(total),0) total, coalesce(sum(net),0) net, coalesce(sum(cost),0) cost, count(*) n')->first();
 
         // finance view: sales excl. VAT - cost = gross profit on every line; others see sales incl. VAT
         $columns = $financial
-            ? [ReportColumn::text(__('Product'), 2.6), ReportColumn::qty(__('Quantity'), 0.9), ReportColumn::money(__('Sales (excl. VAT)'), 1.25),
+            ? [ReportColumn::text(__('Product'), 2.6), ReportColumn::qty(__('Quantity'), 0.9), ReportColumn::money($hasVat ? __('Sales (excl. VAT)') : __('Sales'), 1.25),
                 ReportColumn::money(__('Cost'), 1.2), ReportColumn::money(__('Gross profit'), 1.2), ReportColumn::percent(__('Margin'), 0.8)]
-            : [ReportColumn::text(__('Product'), 3), ReportColumn::qty(__('Quantity'), 1), ReportColumn::int(__('Sales'), 0.8), ReportColumn::money(__('Total (incl. VAT)'), 1.3)];
+            : [ReportColumn::text(__('Product'), 3), ReportColumn::qty(__('Quantity'), 1), ReportColumn::int(__('Sales'), 0.8), ReportColumn::money($hasVat ? __('Total (incl. VAT)') : __('Total'), 1.3)];
 
         $line = function (object $p) use ($financial): array {
             if (! $financial) {
@@ -146,12 +148,12 @@ class SalesSummaryReport extends BaseReport
         return new ReportSection(__('Sales by product'), $columns, $rows, [$total], __('No data for this period.'));
     }
 
-    private function categories($rows, bool $financial): ReportSection
+    private function categories($rows, bool $financial, bool $hasVat): ReportSection
     {
         $sum = fn (string $f) => (string) $rows->reduce(fn ($c, $r) => Decimal::add($c, (string) $r->{$f}), '0');
         $columns = $financial
-            ? [ReportColumn::text(__('Category'), 2.6), ReportColumn::money(__('Sales (excl. VAT)'), 1.25), ReportColumn::money(__('Cost'), 1.2), ReportColumn::money(__('Gross profit'), 1.2)]
-            : [ReportColumn::text(__('Category'), 3), ReportColumn::money(__('Total (incl. VAT)'), 1.3)];
+            ? [ReportColumn::text(__('Category'), 2.6), ReportColumn::money($hasVat ? __('Sales (excl. VAT)') : __('Sales'), 1.25), ReportColumn::money(__('Cost'), 1.2), ReportColumn::money(__('Gross profit'), 1.2)]
+            : [ReportColumn::text(__('Category'), 3), ReportColumn::money($hasVat ? __('Total (incl. VAT)') : __('Total'), 1.3)];
         $line = fn (string $total, string $net, string $cost) => $financial
             ? [$this->money($net), $this->money($cost), $this->money(Decimal::sub($net, $cost))]
             : [$this->money($total)];

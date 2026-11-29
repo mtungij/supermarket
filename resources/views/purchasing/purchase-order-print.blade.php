@@ -33,7 +33,7 @@
         <dl class="ml-auto mt-6 w-full max-w-xs space-y-1">
             <div class="flex justify-between"><dt>{{ __('Subtotal') }}</dt><dd class="tabular-nums">{{ Decimal::format($order->subtotal) }}</dd></div>
             <div class="flex justify-between"><dt>{{ __('Discount') }}</dt><dd class="tabular-nums">−{{ Decimal::format($order->discount_total) }}</dd></div>
-            <div class="flex justify-between"><dt>{{ __('Tax') }}</dt><dd class="tabular-nums">{{ Decimal::format($order->tax_total) }}</dd></div>
+            @if (Decimal::isPositive((string) $order->tax_total))<div class="flex justify-between"><dt>{{ __('Tax') }}</dt><dd class="tabular-nums">{{ Decimal::format($order->tax_total) }}</dd></div>@endif
             <div class="flex justify-between border-t border-slate-300 pt-1 text-base font-bold"><dt>{{ __('Total') }}</dt><dd class="tabular-nums">{{ $order->currency }} {{ Decimal::format($order->total) }}</dd></div>
         </dl>
         @if ($order->notes)<p class="mt-6 rounded bg-slate-50 p-3">{{ $order->notes }}</p>@endif

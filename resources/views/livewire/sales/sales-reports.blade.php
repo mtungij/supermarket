@@ -14,9 +14,9 @@
         <x-ui.stat-card :label="__('Total sales')" :value="Decimal::format($s['gross_sales'])" :hint="__(':n transactions', ['n' => $s['transactions']])" icon="receipt" />
         <x-ui.stat-card :label="__('Returns & refunds')" :value="Decimal::format($s['refunds'])" :hint="__(':n returns', ['n' => $s['returns']])" icon="truck" />
         <x-ui.stat-card :label="__('Net sales')" :value="Decimal::format($s['net_sales'])" :hint="__('Items sold: :n', ['n' => $s['items_sold']])" icon="chart" />
-        <x-ui.stat-card :label="__('Discounts')" :value="Decimal::format($s['discounts'])" :hint="__('Tax: :t', ['t' => Decimal::format($s['tax'])])" icon="tag" />
+        <x-ui.stat-card :label="__('Discounts')" :value="Decimal::format($s['discounts'])" :hint="Decimal::isPositive((string) $s['tax']) ? __('Tax: :t', ['t' => Decimal::format($s['tax'])]) : null" icon="tag" />
         @if ($financial)
-            <x-ui.stat-card :label="__('Net revenue (excl. tax)')" :value="Decimal::format($s['net_revenue_ex_tax'])" icon="wallet" />
+            <x-ui.stat-card :label="Decimal::isPositive((string) $s['tax']) ? __('Net revenue (excl. tax)') : __('Net revenue')" :value="Decimal::format($s['net_revenue_ex_tax'])" icon="wallet" />
             <x-ui.stat-card :label="__('COGS')" :value="Decimal::format($s['cogs'])" icon="box" />
             <x-ui.stat-card :label="__('Estimated gross profit')" :value="Decimal::format($s['gross_profit'])" icon="chart" />
         @endif

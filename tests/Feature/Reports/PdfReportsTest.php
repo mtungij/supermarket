@@ -24,12 +24,13 @@ use Tests\Concerns\CreatesInventory;
 use Tests\Concerns\CreatesPos;
 use Tests\Concerns\CreatesTenants;
 use Tests\Concerns\ReadsPdf;
+use Tests\Concerns\WithVat;
 use Tests\TestCase;
 
 /** PDF downloads: content, formatting, permissions, tenant isolation and size safeguards. */
 class PdfReportsTest extends TestCase
 {
-    use CreatesInventory, CreatesPos, CreatesTenants, ReadsPdf, RefreshDatabase;
+    use CreatesInventory, CreatesPos, CreatesTenants, ReadsPdf, RefreshDatabase, WithVat;
 
     protected bool $seed = true;
 
@@ -85,8 +86,8 @@ class PdfReportsTest extends TestCase
 
         $text = $this->pdfText($response->getContent());
         foreach (['Mama Neema Supermarket', 'Branch: '.$this->hq->name, 'STOCK & PROFIT REPORT', 'Filters: Category: Drinks', 'Currency: TZS', 'Date: ',
-            'Total buying value', 'Expected sales value', 'Expected profit', 'Profit margin',
-            'Product Quantity Unit cost Buying value Selling price Expected sales Expected profit',
+            'Total Buy Value', 'Total Expected Sales', 'Total Expected Profit', 'Products at Loss',
+            'Product Quantity Unit Buy Price Total Buy Price Unit Sell Price (excl. VAT) Total Sell Price Expected Profit Status',
             'Juice 01', 'Juice 30', 'Total (30 products)', 'Expected profit is calculated using current selling prices before operating expenses.', 'Page 1 of'] as $expected) {
             $this->assertStringContainsString($expected, $text);
         }
@@ -96,10 +97,10 @@ class PdfReportsTest extends TestCase
         $this->assertStringNotContainsString('Family Soap', $text, 'Category filter applies to the PDF.');
         $this->assertMatchesRegularExpression('/Printed \d\d\/\d\d\/\d{4} \d\d:\d\d by /', $text);
         // simple business PDF: no technical explanations, no unavailable-stock section when there is none
-        foreach (['weighted average', 'VAT', 'branch price', 'Margin %', 'Not sellable', 'SKU', 'Category Drinks', 'Stock not available for sale'] as $technical) {
+        foreach (['weighted average', 'branch price', 'Margin %', 'Not sellable', 'SKU', 'Category Drinks', 'Stock not available for sale'] as $technical) {
             $this->assertStringNotContainsString($technical, $text);
         }
-        $this->assertSame([595.276, 841.89], $this->pdfPageSize($response->getContent()), 'A4 portrait.');
+        $this->assertSame([841.89, 595.276], $this->pdfPageSize($response->getContent()), 'A4 landscape: eight readable columns.');
     }
 
     public function test_every_report_downloads_as_a_valid_pdf(): void
@@ -247,7 +248,9 @@ class PdfReportsTest extends TestCase
         $text = $this->pdfText($response->getContent());
         $this->assertStringContainsString('RIPOTI YA STOCK NA FAIDA', $text);
         $this->assertStringContainsString('Ukurasa 1 kati ya', $text);
-        $this->assertStringContainsString('Jumla ya thamani ya kununua', $text);
+        foreach (['Jumla ya Thamani ya Manunuzi', 'Bidhaa', 'Idadi', 'Bei ya Kununua', 'Jumla ya Manunuzi', 'Bei ya Kuuza (bila VAT)', 'Jumla ya Mauzo Tarajiwa', 'Faida Tarajiwa', 'Hali', 'Faida'] as $sw) {
+            $this->assertStringContainsString($sw, $text);
+        }
         $this->assertStringContainsString('Faida inayotarajiwa imekokotolewa kwa bei za sasa, kabla ya gharama za uendeshaji.', $text);
     }
 
@@ -314,7 +317,7 @@ class PdfReportsTest extends TestCase
         }
         $this->assertSame('18100.00', $t['buying_value']);                // soap 10 x 1000 + milk 6 x 1000 + juice 3 x 700
         // milk: 6 sellable in the main table, the 4 expired in their own section, never in expected sales
-        $this->assertStringContainsString('Fresh Milk 6 Piece 1,000.00 6,000.00 2,360.00 12,000.00 6,000.00', $text);
+        $this->assertStringContainsString('Fresh Milk 6 Piece 1,000.00 6,000.00 2,000.00 12,000.00 6,000.00 Profit', $text);   // 2,360 incl. VAT = 2,000 excl.
         $this->assertStringContainsString('Stock not available for sale', $text);
         $this->assertStringContainsString('Fresh Milk 4 Piece 0 Piece 4,000.00', $text);
         $this->assertStringContainsString('Not included in expected sales or expected profit.', $text);

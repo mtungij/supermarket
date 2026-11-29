@@ -284,9 +284,9 @@ class OfflineSyncService
                 $reasons[] = $this->reason('price_changed', __('Line :n: :product was charged :charged but the price at that time was :server.', ['n' => $n, 'product' => $p->name, 'charged' => Decimal::format($l['unit_price']), 'server' => Decimal::format($server->price)]),
                     'review', ['line' => $i, 'charged' => $l['unit_price'], 'server' => $server->price]);
             }
-            if (Decimal::cmp($p->tax_class->defaultRate(), $l['tax_rate']) !== 0) {
+            if (Decimal::cmp($p->tax_class->rateFor($company), $l['tax_rate']) !== 0) {
                 $reasons[] = $this->reason('tax_changed', __('Line :n: tax :charged% charged, :server% now.', ['n' => $n, 'charged' => $l['tax_rate'], 'server' => $p->tax_class->defaultRate()]),
-                    'review', ['line' => $i, 'charged' => $l['tax_rate'], 'server' => $p->tax_class->defaultRate()]);
+                    'review', ['line' => $i, 'charged' => $l['tax_rate'], 'server' => $p->tax_class->rateFor($company)]);
             }
         }
         $method = PaymentMethod::forCompany($company)->find($sale['payment']['payment_method_id']);
