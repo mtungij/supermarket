@@ -1,9 +1,10 @@
 @use('App\Support\Decimal')
 <div>
     <x-ui.page-header :title="__('Stock transfers')" :description="__('Between locations or branches. Branch-to-branch goods are in transit until the destination receives them.')">
-        @if ($can['transfer'])
-            <x-slot:actions><button type="button" wire:click="create" class="btn btn-primary"><x-icon name="plus" /> {{ __('New transfer') }}</button></x-slot:actions>
-        @endif
+        <x-slot:actions>
+            <x-ui.pdf-button report="transfers" :params="$pdf" />
+            @if ($can['transfer'])<button type="button" wire:click="create" class="btn btn-primary"><x-icon name="plus" /> {{ __('New transfer') }}</button>@endif
+        </x-slot:actions>
     </x-ui.page-header>
     @include('components.ui.flash')
     @foreach (['status', 'quantity', 'batch', 'document'] as $f) @error($f) <div class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-200" role="alert">{{ $message }}</div> @enderror @endforeach

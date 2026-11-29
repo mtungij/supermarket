@@ -32,13 +32,15 @@ use Illuminate\Validation\ValidationException;
  * using the system. It is not a purchase (no PO, GRN, supplier, payable or
  * payment), not an adjustment and not a transfer.
  *
- * Eligibility (the "initial stock" rule), per company + branch + product +
- * location:
+ * Classification (the "initial stock" rule), per company + branch + product +
+ * location. A line is OPENING stock only when:
  *   1. the product has NO stock movement of any other type in that branch
  *      (no receipts, sales, adjustments, transfers, returns), and
  *   2. no opening balance was posted for it at that location before
  *      (opening_stock_registrations, UNIQUE company/location/product).
- * Anything else is a correction and belongs in Stock Adjustments.
+ * Otherwise the same entry is "Additional stock in" (a stock_in movement added
+ * on top of the balance at the entered cost): products with posted opening
+ * stock can always be selected again; there is never a second opening balance.
  *
  * Valuation: every line needs an explicitly entered, non-negative cost per
  * ENTERED unit. cost per base unit = cost / conversion factor (4 dp);
@@ -81,7 +83,7 @@ class OpeningStockService
             ->whereIn('product_id', $productIds)->when($lock, fn ($q) => $q->sharedLock())->get(['product_id', 'opening_stock_id']);
         $refs = OpeningStock::forCompany($location->company_id)->whereIn('id', $opened->pluck('opening_stock_id'))->pluck('reference', 'id');
         foreach ($opened as $row) {
-            $reasons[$row->product_id] = __('already has opening stock at :location (:ref). Use Stock Adjustments to correct it.', [
+            $reasons[$row->product_id] = __('already has opening stock at :location (:ref): this quantity is added on top as Additional stock in.', [
                 'location' => __($location->name), 'ref' => $refs[$row->opening_stock_id] ?? '—',
             ]);
         }
@@ -91,7 +93,7 @@ class OpeningStockService
             ->when($lock, fn ($q) => $q->sharedLock())
             ->distinct()->pluck('product_id');
         foreach ($active as $id) {
-            $reasons[$id] ??= __('already has stock activity in this branch (receipts, sales, adjustments or transfers). Use Stock Adjustments to correct its quantity.');
+            $reasons[$id] ??= __('already has stock in this branch: this quantity is added on top as Additional stock in.');
         }
 
         return $reasons;

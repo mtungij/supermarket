@@ -1,9 +1,10 @@
 @use('App\Support\Decimal')
 <div>
     <x-ui.page-header :title="__('Purchases')" :description="__('Create a purchase, send the PO, then receive the goods. Stock changes only when goods are received.')">
-        @if ($canCreate)
-            <x-slot:actions><a href="{{ route('purchasing.orders.create') }}" class="btn btn-primary"><x-icon name="plus" /> {{ __('Create purchase') }}</a></x-slot:actions>
-        @endif
+        <x-slot:actions>
+            <x-ui.pdf-button report="purchases" :params="$pdf" />
+            @if ($canCreate)<a href="{{ route('purchasing.orders.create') }}" class="btn btn-primary"><x-icon name="plus" /> {{ __('Create purchase') }}</a>@endif
+        </x-slot:actions>
     </x-ui.page-header>
     @include('components.ui.flash')
     @error('status') <div class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-200" role="alert">{{ $message }}</div> @enderror

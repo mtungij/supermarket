@@ -19,7 +19,7 @@ class StockAdjustmentLine extends Model
             'company_id' => 'integer', 'stock_adjustment_id' => 'integer', 'product_id' => 'integer',
             'product_unit_id' => 'integer', 'batch_id' => 'integer', 'direction' => AdjustmentDirection::class,
             'conversion_factor' => 'decimal:6', 'quantity' => 'decimal:4', 'quantity_base' => 'decimal:4',
-            'unit_cost_base' => 'decimal:4',
+            'unit_cost_base' => 'decimal:4', 'balance_before' => 'decimal:4', 'balance_after' => 'decimal:4',
         ];
     }
 

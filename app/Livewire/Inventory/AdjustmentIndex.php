@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inventory;
 
+use App\Enums\AdjustmentDirection;
 use App\Enums\AdjustmentReason;
 use App\Enums\StockAdjustmentStatus;
 use App\Livewire\Concerns\InteractsWithTenant;
@@ -9,10 +10,14 @@ use App\Livewire\Concerns\PicksProducts;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\StockAdjustment;
+use App\Models\StockBalance;
 use App\Models\StockBatch;
 use App\Models\StockLocation;
+use App\Reports\Exports\StockAdjustmentsReport;
 use App\Services\Inventory\StockAdjustmentService;
+use App\Support\Decimal;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
@@ -22,8 +27,10 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Request, approve and reject stock adjustments for the current branch.
- * Stock changes only on approval (inventory.adjust.approve).
+ * Stock adjustments for the current branch: New adjustment -> Save & Post ->
+ * stock updated at once (StockAdjustmentService::post, inventory.adjust).
+ * No approval step. Adjustments left pending by the former approval workflow
+ * are listed for an explicit Post or Cancel; they are never posted automatically.
  */
 #[Layout('components.layouts.tenant')]
 #[Title('Stock adjustments')]
@@ -44,11 +51,19 @@ class AdjustmentIndex extends Component
 
     public array $lines = [];
 
-    public string $rejection = '';
+    /** One key per opened form: a double click or a retried request posts once. */
+    public string $submission = '';
+
+    public string $cancellation = '';
 
     public function mount(): void
     {
         $this->authorize('inventory.view');
+    }
+
+    public function updatingStatus(): void
+    {
+        $this->resetPage();
     }
 
     public function create(): void
@@ -56,6 +71,7 @@ class AdjustmentIndex extends Component
         $this->authorize('inventory.adjust');
         $this->reset(['location', 'notes', 'lines']);
         $this->reason = 'damaged';
+        $this->submission = (string) Str::uuid();
         $this->reset(['scan', 'scanMessage']);
         $this->resetErrorBag();
         $this->showForm = true;
@@ -73,7 +89,8 @@ class AdjustmentIndex extends Component
         $this->lines = array_values($this->lines);
     }
 
-    public function submit(StockAdjustmentService $service): void
+    /** Save & Post: the adjustment and its stock movements in one transaction. */
+    public function post(StockAdjustmentService $service): void
     {
         $this->authorize('inventory.adjust');
         $this->validate([
@@ -87,35 +104,39 @@ class AdjustmentIndex extends Component
             'lines.*.batch_id' => ['nullable', 'integer'],
         ]);
 
-        $location = StockLocation::query()->where('uuid', $this->location)->where('branch_id', $this->currentBranch()->id)->first();
-
+        $location = $this->locationModel();
         if ($location === null) {
             $this->addError('location', __('Select a location in the current branch.'));
 
             return;
         }
 
-        $adjustment = $service->request($location, AdjustmentReason::from($this->reason), $this->notes, array_map(fn ($l) => [
+        $adjustment = $service->post($location, AdjustmentReason::from($this->reason), $this->notes, array_map(fn ($l) => [
             'product_id' => $l['product_id'], 'product_unit_id' => $l['product_unit_id'], 'quantity' => $l['quantity'],
             'direction' => $l['direction'] ?: null, 'batch_id' => $l['batch_id'] ?: null,
-        ], $this->lines), $this->actor());
+        ], $this->lines), $this->actor(), $this->submission ?: null);
 
         $this->showForm = false;
-        session()->flash('status', __('Adjustment :ref submitted for approval.', ['ref' => $adjustment->reference]));
+        $this->reset(['lines', 'notes', 'submission']);
+        session()->flash('status', __('Adjustment :ref posted. Stock updated.', ['ref' => $adjustment->reference]));
     }
 
-    public function approve(string $uuid, StockAdjustmentService $service): void
+    /** Old-workflow pending adjustment: post it now (explicit, never automatic). */
+    public function postPending(string $uuid, StockAdjustmentService $service): void
     {
-        $service->approve($this->find($uuid), $this->actor());
-        session()->flash('status', __('Adjustment approved and posted.'));
+        $this->authorize('inventory.adjust');
+        $adjustment = $service->postPending($this->find($uuid), $this->actor());
+        session()->flash('status', __('Adjustment :ref posted. Stock updated.', ['ref' => $adjustment->reference]));
     }
 
-    public function reject(string $uuid, StockAdjustmentService $service): void
+    /** Old-workflow pending adjustment that should not change stock: cancel it with a reason. */
+    public function cancelPending(string $uuid, StockAdjustmentService $service): void
     {
-        $this->validate(['rejection' => ['required', 'string', 'max:255']]);
-        $service->reject($this->find($uuid), $this->actor(), $this->rejection);
-        $this->rejection = '';
-        session()->flash('status', __('Adjustment rejected.'));
+        $this->authorize('inventory.adjust');
+        $this->validate(['cancellation' => ['required', 'string', 'max:255']]);
+        $adjustment = $service->cancelPending($this->find($uuid), $this->actor(), $this->cancellation);
+        $this->cancellation = '';
+        session()->flash('status', __('Adjustment :ref cancelled. Stock was not changed.', ['ref' => $adjustment->reference]));
     }
 
     private function find(string $uuid): StockAdjustment
@@ -124,6 +145,43 @@ class AdjustmentIndex extends Component
         $this->ensureBranchAccess($adjustment->branch_id);
 
         return $adjustment;
+    }
+
+    private function locationModel(): ?StockLocation
+    {
+        return $this->location === '' ? null
+            : StockLocation::query()->where('uuid', $this->location)->where('branch_id', $this->currentBranch()->id)->where('is_active', true)->first();
+    }
+
+    /**
+     * Review before posting: per line the current balance at the chosen location
+     * (and batch), the change in base units and the balance after. Display only:
+     * the server recalculates and re-checks everything when posting.
+     *
+     * @return array<int, array{before: ?string, change: ?string, after: ?string, unit: string, short: bool}>
+     */
+    private function preview(): array
+    {
+        $location = $this->locationModel();
+        $reason = AdjustmentReason::tryFrom($this->reason);
+        $out = [];
+        foreach ($this->lines as $i => $line) {
+            $product = Product::query()->with('baseUnit:id,name')->find($line['product_id']);
+            $unit = ProductUnit::query()->where('product_id', $line['product_id'])->find($line['product_unit_id']);
+            $qty = str_replace(',', '', (string) ($line['quantity'] ?? ''));
+            $allowed = $reason?->allowedDirections() ?? [];
+            $direction = AdjustmentDirection::tryFrom((string) ($line['direction'] ?? '')) ?? (count($allowed) === 1 ? $allowed[0] : null);
+            $before = $location && $product ? (string) (StockBalance::query()->where('location_id', $location->id)->where('product_id', $product->id)
+                ->when($line['batch_id'] ?? '', fn ($q, $b) => $q->where('batch_id', (int) $b))->sum('quantity') ?: '0') : null;
+            $change = ($unit && Decimal::isValid($qty) && Decimal::isPositive($qty) && $direction)
+                ? Decimal::round(Decimal::mul($qty, (string) $unit->factor), Decimal::QTY) : null;
+            $signed = $change === null ? null : ($direction === AdjustmentDirection::Out ? Decimal::neg($change) : $change);
+            $after = ($before !== null && $signed !== null) ? Decimal::round(Decimal::add($before, $signed), Decimal::QTY) : null;
+            $out[$i] = ['before' => $before, 'change' => $signed, 'after' => $after, 'unit' => (string) $product?->baseUnit?->name,
+                'short' => $after !== null && Decimal::isNegative($after)];
+        }
+
+        return $out;
     }
 
     /** Batches with stock for a product in the current branch. */
@@ -138,16 +196,19 @@ class AdjustmentIndex extends Component
 
         return view('livewire.inventory.adjustment-index', [
             'branch' => $branch,
-            'adjustments' => StockAdjustment::query()->where('branch_id', $branch->id)
+            'adjustments' => StockAdjustmentsReport::query($branch->id, ['status' => $this->status])
                 ->with(['location:id,name', 'requester:id,name', 'approver:id,name', 'lines.product:id,name,base_unit_id', 'lines.product.baseUnit:id,name', 'lines.batch:id,batch_number'])
-                ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
-                ->latest('id')->paginate(15),
+                ->paginate(15),
+            'pendingOld' => StockAdjustment::query()->where('branch_id', $branch->id)->where('status', StockAdjustmentStatus::PendingApproval->value)->count(),
+            'pdf' => ['status' => $this->status],
             'locations' => StockLocation::query()->where('branch_id', $branch->id)->where('is_active', true)->orderBy('name')->get(['uuid', 'name']),
             'reasons' => AdjustmentReason::cases(),
-            'statuses' => StockAdjustmentStatus::cases(),
+            'statuses' => StockAdjustmentStatus::filterable(),
             'products' => Product::query()->whereIn('id', array_column($this->lines, 'product_id'))->get()->keyBy('id'),
+            'preview' => $this->showForm ? $this->preview() : [],
             'results' => $this->productResults(),
-            'can' => ['request' => auth()->user()->can('inventory.adjust'), 'approve' => auth()->user()->can('inventory.adjust.approve')],
+            'canAdjust' => auth()->user()->can('inventory.adjust'),
+            'tz' => $this->company()->timezone ?: config('app.timezone'),
         ]);
     }
 }

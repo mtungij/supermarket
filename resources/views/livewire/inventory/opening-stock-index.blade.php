@@ -1,12 +1,13 @@
 @use('App\Support\Decimal')
 <div>
     <x-ui.page-header :title="__('Opening stock')" :description="__('Stock you already owned before using this system. For new deliveries use Purchases; for corrections use Stock adjustments.')">
-        @if ($canManage)
-            <x-slot:actions>
+        <x-slot:actions>
+            <x-ui.pdf-button report="opening-stock" :params="$pdf" />
+            @if ($canManage)
                 <a href="{{ route('inventory.opening-stock.import') }}" class="btn btn-secondary">{{ __('Import CSV / Excel') }}</a>
                 <a href="{{ route('inventory.opening-stock.create') }}" class="btn btn-primary"><x-icon name="plus" /> {{ __('New opening stock') }}</a>
-            </x-slot:actions>
-        @endif
+            @endif
+        </x-slot:actions>
     </x-ui.page-header>
     @include('components.ui.flash')
 

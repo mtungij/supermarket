@@ -2,11 +2,11 @@
 
 namespace App\Livewire\Purchasing;
 
-use App\Enums\GoodsReceiptStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Livewire\Concerns\InteractsWithTenant;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
+use App\Reports\Exports\PurchasesReport;
 use App\Services\Purchasing\PurchaseOrderService;
 use App\Support\Decimal;
 use Illuminate\View\View;
@@ -83,16 +83,9 @@ class PurchaseOrderIndex extends Component
     public function render(): View
     {
         $user = auth()->user();
-        $orders = PurchaseOrder::query()
-            ->whereIn('branch_id', $this->accessibleBranches()->pluck('id'))
+        $filters = ['search' => $this->search, 'status' => $this->status, 'supplier' => $this->supplier];
+        $orders = PurchasesReport::query($this->accessibleBranches()->pluck('id')->all(), $filters)
             ->with(['supplier:id,name,uuid', 'branch:id,name'])
-            ->withSum(['goodsReceipts as received_value' => fn ($q) => $q->where('status', GoodsReceiptStatus::Posted->value)], 'total')
-            ->withSum('lines as ordered_base', 'quantity_base')
-            ->withSum('lines as received_base', 'received_quantity_base')
-            ->when($this->search !== '', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(strtoupper($this->search), '%_').'%'))
-            ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
-            ->when($this->supplier !== '', fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('uuid', $this->supplier)))
-            ->latest('order_date')->latest('id')
             ->paginate(20);
 
         $orders->getCollection()->each(function (PurchaseOrder $o) use ($user) {
@@ -116,6 +109,7 @@ class PurchaseOrderIndex extends Component
             'statuses' => PurchaseOrderStatus::cases(),
             'suppliers' => Supplier::query()->orderBy('name')->get(['uuid', 'name']),
             'canCreate' => $user->can('purchases.create'),
+            'pdf' => $filters,
         ]);
     }
 }

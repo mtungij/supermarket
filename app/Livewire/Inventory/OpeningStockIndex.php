@@ -4,7 +4,7 @@ namespace App\Livewire\Inventory;
 
 use App\Enums\OpeningStockStatus;
 use App\Livewire\Concerns\InteractsWithTenant;
-use App\Models\OpeningStock;
+use App\Reports\Exports\OpeningStockReport;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -41,15 +41,14 @@ class OpeningStockIndex extends Component
     public function render(): View
     {
         $branches = $this->accessibleBranches();
-        $scope = OpeningStock::query()->whereIn('branch_id', $branches->pluck('id'))
-            ->when($this->branch !== '', fn ($q) => $q->whereIn('branch_id', $branches->where('uuid', $this->branch)->pluck('id')));
+        $ids = $this->branch === '' ? $branches->pluck('id')->all() : $branches->where('uuid', $this->branch)->pluck('id')->values()->all();
+        $scope = OpeningStockReport::scope($ids);
 
         return view('livewire.inventory.opening-stock-index', [
-            'documents' => (clone $scope)
-                ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
-                ->when(trim($this->search) !== '', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(strtoupper(trim($this->search)), '%_').'%'))
+            'documents' => OpeningStockReport::query($scope, ['status' => $this->status, 'search' => $this->search])
                 ->with(['branch:id,name', 'location:id,name', 'creator:id,name', 'poster:id,name'])
-                ->latest('id')->paginate(20),
+                ->paginate(20),
+            'pdf' => ['status' => $this->status, 'branch' => $this->branch, 'search' => $this->search],
             'totals' => [
                 'posted_value' => (string) (clone $scope)->where('status', OpeningStockStatus::Posted->value)->sum('total_value'),
                 'posted' => (clone $scope)->where('status', OpeningStockStatus::Posted->value)->count(),

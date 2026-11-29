@@ -15,6 +15,7 @@ use App\Models\PaymentMethod;
 use App\Models\PosDevice;
 use App\Models\Sale;
 use App\Models\StockAdjustment;
+use App\Models\StockLocation;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\Inventory\OpeningStockService;
@@ -113,17 +114,39 @@ class ConcurrentStockPostingTest extends TestCase
         $order = $this->approvedOrder($company, $this->headOffice($company), $this->makeSupplier($company), [[$juice, $piece, '10', '1000']], $owner);
         $this->receiveGoods($order, [['purchase_order_line_id' => $order->lines()->sole()->id, 'product_unit_id' => $piece->id, 'quantity' => '10']], $owner, $location);
 
-        $ids = collect([1, 2])->map(fn () => app(StockAdjustmentService::class)->request($location, AdjustmentReason::Damaged, 'Race test', [
-            ['product_id' => $juice->id, 'product_unit_id' => $piece->id, 'quantity' => '7'],
-        ], $owner)->id)->all();
-
-        $results = $this->race(2, fn (int $i) => app(StockAdjustmentService::class)->approve(
-            StockAdjustment::forCompany($company)->findOrFail($ids[$i]), $this->asUser($owner->id, $company->id),
+        // two different adjustments posted at the same moment, each taking 7 of the 10
+        $results = $this->race(2, fn (int $i) => app(StockAdjustmentService::class)->post(
+            StockLocation::forCompany($company)->findOrFail($location->id), AdjustmentReason::Damaged, 'Race test '.$i,
+            [['product_id' => $juice->id, 'product_unit_id' => $piece->id, 'quantity' => '7']], $this->asUser($owner->id, $company->id),
         ));
 
         sort($results);
         $this->assertSame(['insufficient', 'ok'], $results);
         $this->assertSame('3.0000', $this->onHand($location, $juice));
+        $this->assertSame(1, StockAdjustment::forCompany($company)->count(), 'The refused one left nothing behind.');
+    }
+
+    public function test_the_same_adjustment_submitted_twice_at_once_posts_once(): void
+    {
+        $company = $this->createCompany();
+        $owner = $this->createOwner($company);
+        $this->actingAsTenant($owner, $company);
+        $juice = $this->makeProduct($company, $owner);
+        $piece = $this->baseUnitOf($juice);
+        $location = $this->location($this->headOffice($company));
+        $order = $this->approvedOrder($company, $this->headOffice($company), $this->makeSupplier($company), [[$juice, $piece, '10', '1000']], $owner);
+        $this->receiveGoods($order, [['purchase_order_line_id' => $order->lines()->sole()->id, 'product_unit_id' => $piece->id, 'quantity' => '10']], $owner, $location);
+        $key = (string) Str::uuid();
+
+        $results = $this->race(2, fn () => app(StockAdjustmentService::class)->post(
+            StockLocation::forCompany($company)->findOrFail($location->id), AdjustmentReason::Damaged, 'Double click',
+            [['product_id' => $juice->id, 'product_unit_id' => $piece->id, 'quantity' => '2']], $this->asUser($owner->id, $company->id), $key,
+        ));
+
+        $this->assertSame(['ok', 'ok'], $results, 'Both callers get the posted adjustment back.');
+        $this->assertSame('8.0000', $this->onHand($location, $juice));
+        $this->assertSame(1, StockAdjustment::forCompany($company)->count());
+        $this->assertSame(1, StockMovement::forCompany($company)->where('type', 'adjustment_out')->count());
     }
 
     public function test_concurrent_checkouts_never_oversell(): void

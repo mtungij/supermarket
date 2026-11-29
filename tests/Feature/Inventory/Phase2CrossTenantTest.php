@@ -120,7 +120,7 @@ class Phase2CrossTenantTest extends TestCase
         Livewire::test(AdjustmentIndex::class)
             ->set('location', $bLocation->uuid)->set('notes', 'x')
             ->set('lines', [['product_id' => $f['bProduct']->id, 'product_unit_id' => $this->baseUnitOf($f['bProduct'])->id, 'quantity' => '1', 'direction' => '', 'batch_id' => '']])
-            ->call('submit')->assertHasErrors('location');
+            ->call('post')->assertHasErrors('location');
         Livewire::test(TransferIndex::class)
             ->set('source', $this->location($this->headOffice($f['a']))->uuid)->set('destination', $bLocation->uuid)
             ->set('lines', [['product_id' => $f['bProduct']->id, 'product_unit_id' => $this->baseUnitOf($f['bProduct'])->id, 'quantity' => '1', 'batch_id' => '']])

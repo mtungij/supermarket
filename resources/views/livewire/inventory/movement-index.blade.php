@@ -1,6 +1,9 @@
 @use('App\Support\Decimal')
 <div>
-    <x-ui.page-header :title="__('Stock movements')" :description="__(':branch · immutable ledger of every stock change.', ['branch' => $branch->name])" />
+    <x-ui.page-header :title="__('Stock movements')" :description="__(':branch · immutable ledger of every stock change.', ['branch' => $branch->name])">
+        <x-slot:actions><x-ui.pdf-button report="movements" :params="$pdf" /></x-slot:actions>
+    </x-ui.page-header>
+    @include('components.ui.flash')
     <div class="mb-4 grid gap-3 md:grid-cols-5">
         <div class="md:col-span-2"><x-ui.search wire:model.live.debounce.300ms="search" :placeholder="__('Product, SKU or reference')" /></div>
         <select wire:model.live="type" class="form-input" aria-label="{{ __('Type') }}"><option value="">{{ __('All types') }}</option>@foreach ($types as $t) <option value="{{ $t->value }}">{{ __($t->label()) }}</option> @endforeach</select>

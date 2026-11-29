@@ -1,9 +1,10 @@
 @use('App\Support\Decimal')
 <div class="space-y-4">
     <x-ui.page-header :title="$scopeOwn ? __('My Sales') : __('Sales')" :description="($range[0]->format('d/m/Y') === $range[1]->format('d/m/Y') ? $range[0]->format('d/m/Y') : $range[0]->format('d/m/Y').' – '.$range[1]->format('d/m/Y')).' · '.($scopeOwn ? __('Sales you completed') : __('Sales of the branches you can access'))">
-        @can('pos.access')
-            <x-slot:actions><a href="{{ route('pos') }}" class="btn btn-primary"><x-icon name="cart" /> {{ __('Open POS') }}</a></x-slot:actions>
-        @endcan
+        <x-slot:actions>
+            <x-ui.pdf-button :report="$tab === 'transactions' ? 'sales-transactions' : 'sales-products'" :params="$pdf" />
+            @can('pos.access')<a href="{{ route('pos') }}" class="btn btn-primary"><x-icon name="cart" /> {{ __('Open POS') }}</a>@endcan
+        </x-slot:actions>
     </x-ui.page-header>
     @include('components.ui.flash')
 

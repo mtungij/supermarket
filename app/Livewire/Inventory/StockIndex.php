@@ -4,7 +4,9 @@ namespace App\Livewire\Inventory;
 
 use App\Livewire\Concerns\InteractsWithTenant;
 use App\Models\Category;
+use App\Reports\Exports\StockOnHandReport;
 use App\Services\Inventory\InventoryQueries;
+use App\Services\Inventory\StockValuation;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -12,7 +14,12 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** Stock on hand for the branch chosen in the branch selector (read-only). */
+/**
+ * Stock on hand for the branch chosen in the branch selector (read-only),
+ * with buying value, expected sales value and PROJECTED gross profit
+ * (App\Services\Inventory\StockValuation). Totals cover every product
+ * matching the filters, not just the visible page.
+ */
 #[Layout('components.layouts.tenant')]
 #[Title('Stock on hand')]
 class StockIndex extends Component
@@ -31,6 +38,9 @@ class StockIndex extends Component
     #[Url]
     public string $tab = 'stock';
 
+    /** Grand totals are computed after the first paint (large catalogues: seconds when not cached). */
+    public bool $valued = false;
+
     public function mount(): void
     {
         $this->authorize('inventory.view');
@@ -43,20 +53,35 @@ class StockIndex extends Component
         }
     }
 
-    public function render(): View
+    public function loadValuation(): void
+    {
+        $this->valued = true;
+    }
+
+    public function render(InventoryQueries $queries, StockValuation $valuation): View
     {
         $branch = $this->currentBranch();
-        $queries = app(InventoryQueries::class);
-        $categoryId = $this->category !== '' ? Category::query()->where('uuid', $this->category)->value('id') : null;
+        $company = $this->company();
+        $input = ['search' => $this->search, 'category' => $this->category, 'stock' => $this->stock];
+        $filters = StockOnHandReport::filtersFrom($input);
+        $products = $this->tab === 'stock' ? $queries->branchStock($branch, $filters) : null;
 
         return view('livewire.inventory.stock-index', [
             'branch' => $branch,
-            'products' => $this->tab === 'stock' ? $queries->branchStock($branch, ['search' => trim($this->search), 'category' => $categoryId, 'stock' => $this->stock]) : null,
-            'lowStock' => $queries->lowStock($branch),
-            'expiring' => $queries->expiring($branch),
-            'valuation' => $queries->valuation($branch),
+            'products' => $products,
+            // valuation of the visible page only; totals below cover every matching product
+            'values' => $products ? $valuation->rows($company, $branch, $products->getCollection()->pluck('id')->all()) : [],
+            'totals' => $valuation->cachedTotals($company, $branch, $filters) ?? ($this->valued ? $valuation->totals($company, $branch, $filters) : null),
+            'filtered' => $filters['search'] !== '' || $filters['category'] !== null || $filters['stock'] !== '',
+            'lowStock' => $this->tab === 'low' ? $queries->lowStock($branch) : collect(),
+            'lowStockCount' => $queries->lowStockCount($branch),
+            'expiring' => $this->tab === 'expiry' ? $queries->expiring($branch) : collect(),
+            'expiringCount' => $queries->expiringCount($branch),
+            'inTransitOut' => $queries->inTransitOutValue($branch),
             'categories' => Category::query()->orderBy('name')->get(['uuid', 'name']),
             'expiryDays' => (int) config('inventory.expiry_alert_days'),
+            'currency' => $company->currency,
+            'pdf' => array_filter($input, fn ($v) => $v !== ''),
         ]);
     }
 }

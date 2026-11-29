@@ -92,9 +92,7 @@ class SaleIndex extends Component
     /** Scoped base query + filters that can only NARROW the scope. */
     private function scoped(User $user, SalesQueries $queries): Builder
     {
-        return $queries->visibleTo($user)
-            ->when($this->branch !== '', fn ($q) => $q->whereHas('branch', fn ($b) => $b->where('uuid', $this->branch)))
-            ->when($this->cashier !== '' && $user->can('sales.view'), fn ($q) => $q->where('sales.cashier_id', (int) $this->cashier));
+        return $queries->filtered($user, ['branch' => $this->branch, 'cashier' => $this->cashier]);
     }
 
     public function render(SalesQueries $queries, MySalesReport $report): View
@@ -110,20 +108,15 @@ class SaleIndex extends Component
         }
 
         $scoped = $this->scoped($user, $queries);
-        $term = addcslashes(trim($this->search), '%_');
 
         return view('livewire.sales.sale-index', [
             'summary' => $report->build($scoped, $from, $to),
             'products' => $this->tab === 'products' ? $report->productsSold($scoped, $from, $to) : collect(),
             'sales' => $this->tab === 'transactions'
-                ? (clone $scoped)->whereBetween('sales.sold_at', [$from, $to])
+                ? $queries->transactions($scoped, $from, $to, ['search' => $this->search, 'customer' => $this->customer, 'method' => $this->method])
                     ->with(['branch:id,name', 'cashier:id,name', 'customer:id,name', 'payments:id,sale_id,method_name,amount'])
                     ->withCount('items')
                     ->withSum('returns as returned_total', 'refund_total')
-                    ->when($term !== '', fn ($q) => $q->where('sale_number', 'like', '%'.strtoupper($term).'%'))
-                    ->when($this->customer !== '', fn ($q) => $q->whereHas('customer', fn ($c) => $c->where('name', 'like', '%'.addcslashes($this->customer, '%_').'%')))
-                    ->when($this->method !== '', fn ($q) => $q->whereHas('payments', fn ($p) => $p->where('payment_method_id', PaymentMethod::query()->where('uuid', $this->method)->value('id') ?? 0)))
-                    ->latest('sold_at')->latest('id')
                     ->paginate(25)
                 : null,
             'branches' => $this->accessibleBranches(),
@@ -135,6 +128,8 @@ class SaleIndex extends Component
             'tz' => $tz,
             'currency' => $this->company()->currency,
             'scopeOwn' => ! $user->can('sales.view'),
+            'pdf' => array_filter(['period' => $this->period, 'from' => $this->from, 'to' => $this->to, 'branch' => $this->branch, 'cashier' => $this->cashier,
+                'search' => $this->search, 'customer' => $this->customer, 'method' => $this->method], fn ($v) => $v !== ''),
         ]);
     }
 }

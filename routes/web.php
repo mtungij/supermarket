@@ -18,6 +18,7 @@ use App\Http\Controllers\Pos\OfflinePinController;
 use App\Http\Controllers\Pos\OfflineSyncController;
 use App\Http\Controllers\Purchasing\GoodsReceiptController;
 use App\Http\Controllers\Purchasing\PurchaseOrderPrintController;
+use App\Http\Controllers\Reports\ReportPdfController;
 use App\Http\Controllers\Sales\ReceiptController;
 use App\Http\Controllers\TenantSwitchController;
 use App\Livewire\Catalogue;
@@ -103,6 +104,9 @@ Route::middleware('auth')->group(function () {
         });
         Route::redirect('/my-sales', '/sales')->name('sales.mine');
         Route::get('/sales', Sales\SaleIndex::class)->name('sales.index');
+        // PDF export of any report page (permission re-checked per report; docs in config/reports.php)
+        Route::get('/reports/{report}.pdf', ReportPdfController::class)->name('reports.pdf')
+            ->where('report', '[a-z][a-z-]{1,40}')->middleware('throttle:reports-pdf');
         Route::get('/sales/reports', Sales\SalesReports::class)->name('sales.reports')->middleware('can:reports.view');
         Route::get('/sales/offline-review', Sales\OfflineReview::class)->name('sales.offline-review')->middleware('can:sales.void');
         Route::get('/sales/{sale}', Sales\SaleShow::class)->name('sales.show');

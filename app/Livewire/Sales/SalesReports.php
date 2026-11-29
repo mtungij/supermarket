@@ -4,7 +4,6 @@ namespace App\Livewire\Sales;
 
 use App\Livewire\Concerns\InteractsWithTenant;
 use App\Services\Pos\SalesReport;
-use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -41,17 +40,13 @@ class SalesReports extends Component
         $branches = $this->accessibleBranches();
         $ids = $this->branch === '' ? $branches->pluck('id')->all() : $branches->where('uuid', $this->branch)->pluck('id')->all();
 
-        try {
-            $from = Carbon::parse($this->from, $tz)->startOfDay()->utc();
-            $to = Carbon::parse($this->to, $tz)->endOfDay()->utc();
-        } catch (\Throwable) {
-            [$from, $to] = [today($tz)->startOfDay()->utc(), today($tz)->endOfDay()->utc()];
-        }
+        [$from, $to] = SalesReport::range($this->from, $this->to, $tz);
 
         return view('livewire.sales.sales-reports', [
             'report' => $report->build($this->company()->id, $ids, $from, $to),
             'branches' => $branches,
             'financial' => auth()->user()->can('reports.financial'),
+            'pdf' => ['from' => $this->from, 'to' => $this->to, 'branch' => $this->branch],
         ]);
     }
 }

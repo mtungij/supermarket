@@ -91,7 +91,7 @@ class BatchExpiryTest extends TestCase
         $receiving = $this->location($hq, LocationType::ReceivingArea);
 
         try {
-            app(StockAdjustmentService::class)->request($receiving, AdjustmentReason::Expired, 'x', [['product_id' => $milk->id, 'product_unit_id' => $piece->id, 'quantity' => '1']], $owner);
+            app(StockAdjustmentService::class)->post($receiving, AdjustmentReason::Expired, 'x', [['product_id' => $milk->id, 'product_unit_id' => $piece->id, 'quantity' => '1']], $owner);
             $this->fail('Adjustment without batch accepted.');
         } catch (BusinessRuleException) {
         }

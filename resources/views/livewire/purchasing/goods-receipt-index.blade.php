@@ -1,5 +1,8 @@
 <div>
-    <x-ui.page-header :title="__('Goods received')" :description="__('Posted receipts are the only way purchased stock enters inventory.')" />
+    <x-ui.page-header :title="__('Goods received')" :description="__('Posted receipts are the only way purchased stock enters inventory.')">
+        <x-slot:actions><x-ui.pdf-button report="goods-receipts" :params="$pdf" /></x-slot:actions>
+    </x-ui.page-header>
+    @include('components.ui.flash')
     <div class="mb-4"><x-ui.search wire:model.live.debounce.300ms="search" :placeholder="__('GRN or supplier invoice number')" /></div>
     <x-ui.table>
         <x-slot:head><th class="px-4 py-3">{{ __('Reference') }}</th><th class="px-4 py-3">{{ __('Purchase order') }}</th><th class="px-4 py-3">{{ __('Supplier') }}</th><th class="px-4 py-3">{{ __('Branch / location') }}</th><th class="px-4 py-3">{{ __('Received') }}</th><th class="px-4 py-3 text-right">{{ __('Total') }}</th><th class="px-4 py-3">{{ __('Status') }}</th></x-slot:head>

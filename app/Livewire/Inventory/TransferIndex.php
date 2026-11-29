@@ -11,6 +11,7 @@ use App\Models\StockBalance;
 use App\Models\StockBatch;
 use App\Models\StockLocation;
 use App\Models\StockTransfer;
+use App\Reports\Exports\StockTransfersReport;
 use App\Services\Catalogue\UnitConversionService;
 use App\Services\Inventory\StockTransferService;
 use App\Support\Decimal;
@@ -193,11 +194,10 @@ class TransferIndex extends Component
 
         return view('livewire.inventory.transfer-index', [
             'branch' => $branch,
-            'transfers' => StockTransfer::query()
-                ->where(fn ($q) => $q->where('source_branch_id', $branch->id)->orWhere('destination_branch_id', $branch->id))
+            'transfers' => StockTransfersReport::query($branch->id, ['status' => $this->status])
                 ->with(['sourceBranch:id,name', 'destinationBranch:id,name', 'sourceLocation:id,name', 'destinationLocation:id,name', 'lines.product:id,name,base_unit_id', 'lines.product.baseUnit:id,name'])
-                ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
-                ->latest('id')->paginate(15),
+                ->paginate(15),
+            'pdf' => ['status' => $this->status],
             'sourceLocations' => StockLocation::query()->where('branch_id', $branch->id)->where('is_active', true)->orderBy('name')->get(['uuid', 'name']),
             'destinationLocations' => StockLocation::query()->where('is_active', true)->with('branch:id,name')->orderBy('branch_id')->orderBy('name')->get(['uuid', 'name', 'branch_id']),
             'statuses' => StockTransferStatus::cases(),

@@ -101,6 +101,8 @@
     table[data-stack] > tbody > tr > td:first-child > a:only-of-type,
     table[data-stack] > tbody > tr > td:first-child > a:first-child { display: inline-flex; align-items: center; min-height: 2.75rem; }
     table[data-stack] > tbody > tr > td:last-child[data-label=""] { justify-content: flex-start; flex-wrap: wrap; }
+    /* cells that only align a desktop column (e.g. the blank cells of a totals row) */
+    table[data-stack] > tbody > tr > td[data-stack-hide] { display: none; }
 }
 
 /* Visible keyboard focus everywhere (mouse clicks unaffected). */

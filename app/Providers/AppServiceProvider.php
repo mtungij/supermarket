@@ -112,6 +112,10 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('pos-sync', fn (Request $request) => Limit::perMinute(30)
             ->by('pos-sync:'.($request->header('X-Pos-Device') ?: 'user:'.$request->user()?->id)));
+
+        // PDF exports are CPU-heavy: per user, whatever the report
+        RateLimiter::for('reports-pdf', fn (Request $request) => Limit::perMinute((int) config('reports.pdf.per_minute', 10))
+            ->by('reports-pdf:'.($request->user()?->id ?: $request->ip())));
     }
 
     private function registerSchemaMacros(): void

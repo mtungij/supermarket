@@ -1,6 +1,9 @@
 @use('App\Support\Decimal')
 <div class="space-y-6">
-    <x-ui.page-header :title="__('Sales reports')" :description="__('From posted sales and returns. Cash change is never counted as revenue.')" />
+    <x-ui.page-header :title="__('Sales reports')" :description="__('From posted sales and returns. Cash change is never counted as revenue.')">
+        <x-slot:actions><x-ui.pdf-button report="sales-summary" :params="$pdf" /></x-slot:actions>
+    </x-ui.page-header>
+    @include('components.ui.flash')
     <div class="grid gap-3 sm:grid-cols-3">
         <input type="date" wire:model.live="from" class="form-input" aria-label="{{ __('From') }}">
         <input type="date" wire:model.live="to" class="form-input" aria-label="{{ __('To') }}">
