@@ -132,6 +132,26 @@ class PosTerminalTest extends TestCase
         $this->assertSame(1, Sale::forCompany($company)->count());
     }
 
+    /** Production 2026-12-07: a late amount update for a removed payment row crashed Complete sale (500). */
+    public function test_a_late_update_for_a_removed_payment_row_never_breaks_checkout(): void
+    {
+        [$company] = $this->shop();
+
+        $pos = Livewire::test(Terminal::class)->call('scan', '6203013430060')->call('startPayment');
+        $cash = $pos->get('payments.0.method');
+        $pos->call('addPayment', $cash)->call('removePayment', 1)
+            ->set('payments.1.amount', '500');                                 // the debounced input of the removed row arrives late
+        $this->assertCount(1, $pos->get('payments'));
+        $this->assertSame($cash, $pos->get('payments.0.method'));
+
+        $pos->call('checkout')->assertHasNoErrors()->assertDispatched('sale-completed');
+        $this->assertSame(1, Sale::forCompany($company)->count());
+
+        // and after the sale: a stray amount for the cleared payments is ignored too
+        $pos->set('payments.0.amount', '100');
+        $this->assertSame([], $pos->get('payments'));
+    }
+
     public function test_underpayment_is_rejected_and_discount_tampering_ignored(): void
     {
         [$company] = $this->shop();

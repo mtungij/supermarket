@@ -392,8 +392,35 @@ class Terminal extends Component
         $this->payments = array_values($this->payments);
     }
 
+    /**
+     * A late (debounced) amount update for a row that was removed, or sent after
+     * the sale completed, makes Livewire re-create that row with only an amount.
+     * Such half rows are dropped; complete rows are normalised.
+     */
+    public function updatedPayments(): void
+    {
+        $this->payments = $this->cleanPayments();
+    }
+
+    /** @return list<array{method: string, amount: string, reference: string}> */
+    private function cleanPayments(): array
+    {
+        $rows = [];
+        foreach ($this->payments as $p) {
+            if (is_array($p) && array_key_exists('method', $p)) {
+                $rows[] = ['method' => (string) $p['method'], 'amount' => (string) ($p['amount'] ?? ''), 'reference' => (string) ($p['reference'] ?? '')];
+            }
+        }
+
+        return $rows;
+    }
+
     public function exactCash(int $index): void
     {
+        $this->payments = $this->cleanPayments();
+        if (! isset($this->payments[$index])) {
+            return;
+        }
         $others = collect($this->payments)->except($index)->reduce(fn ($c, $p) => Decimal::isValid((string) $p['amount']) ? Decimal::add($c, (string) $p['amount']) : $c, '0');
         $this->payments[$index]['amount'] = Decimal::trim(Decimal::max(Decimal::sub($this->summary()['totals']['total'], $others), '0'));
     }
@@ -408,6 +435,7 @@ class Terminal extends Component
         }
         RateLimiter::hit($key, 60);
 
+        $this->payments = $this->cleanPayments();
         $methods = PaymentMethod::query()->get()->keyBy('uuid');
         $exchange = $this->exchangeReturn();
 
@@ -460,7 +488,7 @@ class Terminal extends Component
 
     private function tendered(): string
     {
-        return collect($this->payments)->reduce(fn ($c, $p) => Decimal::isValid((string) $p['amount']) && Decimal::isPositive((string) $p['amount']) ? Decimal::add($c, (string) $p['amount']) : $c, '0');
+        return collect($this->cleanPayments())->reduce(fn ($c, $p) => Decimal::isValid((string) $p['amount']) && Decimal::isPositive((string) $p['amount']) ? Decimal::add($c, (string) $p['amount']) : $c, '0');
     }
 
     private function exchangeReturn(): ?SaleReturn
