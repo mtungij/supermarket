@@ -11,22 +11,19 @@ use App\Models\CompanyUser;
 /**
  * Evaluates subscription plan limits for a company.
  *
- * A company without a usable (trialing/active, unexpired) subscription
- * has a limit of 0 for every resource: existing data stays accessible,
- * but nothing new can be added until the subscription is renewed.
+ * An expired or missing subscription does not block growth (business decision
+ * 2026-12-14): the limits of the company's most recent plan keep applying, and a
+ * company that never had a subscription has no limits.
  */
 class SubscriptionLimiter
 {
     /** NULL = unlimited. */
     public function limit(Company $company, PlanLimit $limit): ?int
     {
-        $subscription = $company->currentSubscription();
+        $subscription = $company->currentSubscription()
+            ?? $company->subscriptions()->with('plan')->latest('starts_at')->latest('id')->first();   // expired: its plan still sizes the company
 
-        if ($subscription === null) {
-            return 0;
-        }
-
-        return $subscription->plan->limit($limit);
+        return $subscription?->plan?->limit($limit);
     }
 
     public function usage(Company $company, PlanLimit $limit): int

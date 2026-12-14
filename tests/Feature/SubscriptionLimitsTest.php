@@ -95,9 +95,9 @@ class SubscriptionLimitsTest extends TestCase
         $this->assertSame(6, Branch::withoutTenancy()->where('company_id', $company->id)->count());
     }
 
-    public function test_expired_subscription_blocks_growth(): void
+    public function test_an_expired_subscription_keeps_the_last_plan_limits_and_never_blocks_growth(): void
     {
-        $company = $this->createCompany(['max_branches' => 10]);
+        $company = $this->createCompany(['max_branches' => 2]);
         Subscription::withoutTenancy()->where('company_id', $company->id)->update([
             'status' => 'expired',
             'ends_at' => now()->subDay(),
@@ -105,11 +105,20 @@ class SubscriptionLimitsTest extends TestCase
 
         $limiter = app(SubscriptionLimiter::class);
         $this->assertNull($company->currentSubscription());
-        $this->assertSame(0, $limiter->limit($company, PlanLimit::Branches));
-        $this->assertFalse($limiter->canAdd($company, PlanLimit::Branches));
+        $this->assertSame(2, $limiter->limit($company, PlanLimit::Branches), 'The last plan still sizes the company.');
+        $this->assertTrue($limiter->canAdd($company, PlanLimit::Branches));
+        app(BranchService::class)->create($company, ['name' => 'Second branch']);
 
-        $this->expectException(PlanLimitExceededException::class);
-        app(BranchService::class)->create($company, ['name' => 'Blocked']);
+        $this->expectException(PlanLimitExceededException::class);                 // the plan size, not the expiry
+        app(BranchService::class)->create($company, ['name' => 'Third branch']);
+    }
+
+    public function test_a_company_that_never_had_a_subscription_has_no_limits(): void
+    {
+        $company = $this->createCompany();
+        Subscription::withoutTenancy()->where('company_id', $company->id)->delete();
+
+        $this->assertNull(app(SubscriptionLimiter::class)->limit($company->fresh(), PlanLimit::Branches));
     }
 
     public function test_limit_error_is_shown_in_branch_manager(): void

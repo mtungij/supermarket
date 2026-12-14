@@ -2,19 +2,22 @@
 
 namespace App\Services\Support;
 
-use App\Exceptions\BusinessRuleException;
 use App\Models\Company;
 
 /**
- * Read-only mode: a company without a usable subscription can still view
- * its catalogue and stock but cannot create or post documents.
+ * Formerly put a company without a usable subscription into read-only mode
+ * (no sales, products, stock or purchase documents).
+ *
+ * Disabled by business decision (2026-12-14): an expired or missing
+ * subscription no longer blocks any work. The subscription itself is still
+ * tracked and shown (Company -> Subscription, dashboard), and plan size limits
+ * still apply through SubscriptionLimiter. The calls stay in place so the
+ * rule can be restored here in one place if ever wanted.
  */
 class SubscriptionGuard
 {
     public function ensureWritable(Company $company, string $field = 'subscription'): void
     {
-        if ($company->currentSubscription() === null) {
-            throw BusinessRuleException::make($field, __('Your subscription is not active. The catalogue and inventory are read-only until it is renewed.'));
-        }
+        // intentionally no restriction
     }
 }

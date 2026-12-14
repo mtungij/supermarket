@@ -6,6 +6,7 @@ use App\Enums\LocationType;
 use App\Livewire\Catalogue\ProductForm;
 use App\Livewire\Purchasing\GoodsReceiptForm;
 use App\Livewire\Purchasing\PurchaseOrderForm;
+use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Subscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,7 +66,8 @@ class SubscriptionAndWorkflowUiTest extends TestCase
         $this->actingAs($owner)->get(route('inventory.stock'))->assertSee('72 Piece');
     }
 
-    public function test_expired_subscription_makes_inventory_read_only(): void
+    /** An expired subscription no longer makes anything read-only (business decision 2026-12-14). */
+    public function test_expired_subscription_keeps_catalogue_and_purchasing_writable(): void
     {
         $company = $this->createCompany();
         $owner = $this->createOwner($company);
@@ -77,12 +79,15 @@ class SubscriptionAndWorkflowUiTest extends TestCase
         $this->actingAs($owner)->get(route('inventory.stock'))->assertOk();
 
         $this->actingAsTenant($owner, $company);
-        Livewire::test(ProductForm::class)->set('name', 'New')->set('category', $this->defaultCategory($company)->uuid)->set('sellingPrice', '1000')->call('save')->assertHasErrors('name');
+        Livewire::test(ProductForm::class)->set('name', 'New')->set('category', $this->defaultCategory($company)->uuid)->set('sellingPrice', '1000')->call('save')->assertHasNoErrors();
+        $this->actingAsTenant($owner, $company);
 
         Livewire::test(PurchaseOrderForm::class)
             ->set('supplier', $this->makeSupplier($company)->uuid)
             ->set('lines', [['product_id' => $juice->id, 'product_unit_id' => $this->baseUnitOf($juice)->id, 'quantity' => '1', 'unit_cost' => '1', 'discount_amount' => '0', 'tax_rate' => '0']])
-            ->call('save')->assertHasErrors('supplier_id');
-        $this->assertSame(0, PurchaseOrder::forCompany($company)->count());
+            ->call('save')->assertHasNoErrors();
+        $this->actingAsTenant($owner, $company);
+        $this->assertSame(1, PurchaseOrder::forCompany($company)->count());
+        $this->assertTrue(Product::forCompany($company)->where('name', 'New')->exists());
     }
 }
